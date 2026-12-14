@@ -103,7 +103,7 @@ These are the numbers that matter when you're lying next to the squad's AT gunne
 
 **Cold weather:** Volume 13 notes ATP 3-90.96 doubles back-blast areas in cold, dry air.
 
-**(Analysis) Game use:** ACE3 models launcher backblast and overpressure from its own config values, not these TM figures. Stand where the TM says even if ACE3 would let you get closer, because that is the habit you want for real-world-style play.
+**(Analysis) Game use:** ACE3 models launcher backblast from its own config values, which are far smaller than these TM figures (§11.1: ACE3 gives the AT4 10 m against the TM's 100 m). Stand where the TM says even if ACE3 would let you get closer, because that is the habit you want for real-world-style play.
 
 ## 5. Weapons control status
 
@@ -194,34 +194,59 @@ TC 3-22.240 describes **range overmatch**: engaging from 10 to 20 percent beyond
 
 ## 11. Arma 3 and ACE3 mapping
 
-All class names are 🔶 **confirm in game** with the Volume 4 §1 script (point it at `CfgWeapons`).
+✅ = the class name appears in ACE3's own RHS compatibility configs (`addons/compat_rhs_usf3`, `compat_rhs_afrf3`, ACE3 master cloned 13 Dec 2026), so RHS defines it. 🔶 = my best-known name, not found there; confirm with the Volume 4 §1 script (point it at `CfgWeapons` or `CfgVehicles`).
 
-| Real weapon | RHS class name (🔶) |
+| Real weapon | RHS class name |
 |---|---|
-| M4A1 | `rhs_weap_m4a1` |
-| M4A1 + M203 | `rhs_weap_m4a1_m203` |
-| M249 | `rhs_weap_m249_pip_L` |
-| M240B | `rhs_weap_m240B` |
-| M320 | `rhs_weap_M320` |
-| M136 AT4 | `rhs_weap_M136` (also `_hedp`, `_hp` variants) |
-| M72A7 | `rhs_weap_m72a7` |
-| Javelin | `rhs_weap_fgm148` |
-| M2 (static) | `RHS_M2StaticMG_D` |
-| MK 19 (static) | `RHS_MK19_TriPod_D` |
-| AK-74M | `rhs_weap_ak74m` |
-| AK-74M + GP-25 | `rhs_weap_ak74m_gp25` |
-| PKM / PKP | `rhs_weap_pkm`, `rhs_weap_pkp` |
-| SVD | `rhs_weap_svdp` |
-| RPG-7 | `rhs_weap_rpg7` |
-| RPG-26 / RPG-18 (disposable) | `rhs_weap_rpg26`, `rhs_weap_rpg18` |
-| Kord (static) | `rhs_KORD_MSV` |
-| AGS-30 (static) | `RHS_AGS30_TriPod_MSV` |
+| M4A1 | `rhs_weap_m4a1` ✅ (also `rhs_weap_m4a1_blockII` ✅) |
+| M16A4 | `rhs_weap_m16a4` ✅ |
+| M4A1 + M203 | `rhs_weap_m4a1_m203` 🔶 |
+| M249 | `rhs_weap_m249_pip_L` ✅ (also `rhs_weap_m249`, `_pip`, `_pip_S` ✅) |
+| M240B | `rhs_weap_m240B` 🔶 (ACE3 only names the parent `rhs_weap_m240_base`) |
+| M320 | `rhs_weap_M320` 🔶 (parent `rhs_weap_M320_Base_F` ✅) |
+| M136 AT4 | `rhs_weap_M136` ✅ (`_hedp`, `_hp` variants 🔶) |
+| M72A7 | `rhs_weap_m72a7` 🔶 |
+| M3 MAAWS (Carl Gustaf) | `rhs_weap_maaws` ✅ |
+| SMAW | `rhs_weap_smaw` ✅ |
+| Javelin | `rhs_weap_fgm148` ✅ |
+| Stinger | `rhs_weap_fim92` ✅ |
+| M2 (static) | `RHS_M2StaticMG_D` 🔶 (parent `RHS_M2StaticMG_MiniTripod_base` ✅) |
+| MK 19 (static) | `RHS_MK19_TriPod_D` 🔶 (parent `RHS_MK19_TriPod_base` ✅) |
+| AK-74M | `rhs_weap_ak74m` ✅ |
+| AK-74M + GP-25 | `rhs_weap_ak74m_gp25` 🔶 |
+| RPK-74 | parent `rhs_weap_rpk74_base` ✅; exact variant 🔶 |
+| PKM / PKP | `rhs_weap_pkm`, `rhs_weap_pkp` ✅ |
+| SVD | `rhs_weap_svdp` ✅ (also `rhs_weap_svd`, `rhs_weap_svds`, `_npz` and `_wd` variants ✅) |
+| RPG-7 | `rhs_weap_rpg7` ✅ |
+| RPG-26 / RPG-18 (disposable) | `rhs_weap_rpg26`, `rhs_weap_rpg18` ✅ |
+| Igla / Strela (MANPADS) | `rhs_weap_igla`, `rhs_weap_strela` ✅ |
+| Kord (static) | `rhs_KORD_MSV` ✅ |
+| AGS-30 (static) | `RHS_AGS30_TriPod_MSV` ✅ |
+| SPG-9 | `rhs_weap_SPG9` ✅ |
+
+### 11.1 ACE3 backblast against the manuals
+
+ACE3's overpressure framework applies damage in a cone behind the launcher. Its documentation defines `angle` as degrees from the rear axis **toward each side** (a half-angle) and `range` in meters. A launcher with no value of its own takes ACE3's default: **range 10 m, angle 60°**. Values below are from ACE3's RHS compatibility configs.
+
+| Launcher | ACE3 range | ACE3 angle (each side) | Manual danger area | Gap |
+|---|---|---|---|---|
+| M136 AT4 | 10 m | 50° | 100 m, 90° fan (TM 3-23.25) | ACE3 is **10× shorter** |
+| M3 MAAWS | 15 m | 70° | Not in the set (needs TC 3-22.84) | — |
+| SMAW | default 10 m | 45° | Not in the set | — |
+| Javelin | 8 m (inherits vanilla Titan) | 40° | 25 m, 60° cone; caution to 100 m (FM 3-21.8) | ACE3 is about 3× shorter on the danger zone |
+| Stinger | 6 m | 40° | Not in the set | — |
+| RPG-7 | default 10 m | 40° | Not in the WEG | — |
+| RPG-26 | 10 m | 50° | — | — |
+| RPG-18 | 10 m (inherits RPG-26) | 45° | — | — |
+| Igla | 6 m | 40° | — | — |
+
+*(Analysis)*: ACE3 only models the zone where the blast hurts you; the manual figures are the full safety area. Plan your position on the manual numbers (§4). In game, anyone inside ACE3's cone takes damage, so a squadmate 15 m behind an AT4 is unhurt in ACE3 but would be inside the real 100 m danger area.
 
 **(Analysis) Where Arma differs:**
 - **Ranges:** the TM numbers are for hitting reliably. Arma lets you hit further with the right optic and a still target. Use the TM numbers for planning, not Arma's maximum.
-- **Backblast:** ACE3's overpressure uses its own values (see §4).
+- **Backblast:** ACE3's overpressure uses its own, much smaller values (see §11.1).
 - **Fragmentation:** ACE3's frag model throws fragments much further than the casualty radius, like the real M67 warning (230 m). Use the real casualty radius for planning and the 230 m figure for "get down".
-- **RPG-22 and RPG-27** may not be in RHS AFRF; the RPG-26 and RPG-18 stand in for disposable launchers 🔶.
+- **RPG-22 and RPG-27** are not in ACE3's RHS AFRF configs; the RPG-26 and RPG-18 ✅ stand in for disposable launchers.
 
 ## 12. Sources
 
@@ -242,13 +267,14 @@ All approved for public release unless noted. Distribution-limited sources are n
 | TC 3-23.30, Grenades and Pyrotechnic Signals (22 Nov 2013) | M67, M18, star parachutes |
 | FM 20-32, Mine/Countermine Operations (with C1–C4) | Claymore |
 | Worldwide Equipment Guide 2015, Vol 1 Ground Systems (TRADOC G-2) | All red weapons and squad notes |
+| ACE3 source (github.com/acemod/ACE3, master, cloned 13 Dec 2026): `compat_rhs_usf3`, `compat_rhs_afrf3`, `overpressure`, overpressure framework wiki | Class names, in-game backblast values |
 | TC 7-100.2, Opposing Force Tactics (2011) | Marksman role |
 
 **Distribution C, not quoted here** (private repo only if used): TM 9-1005-313-10 (M240), TM 9-1005-347-10 (M2A1), TM 9-1005-319-10 (M16/M4, 2010). **Commercial, cross-check only:** THULS leader's handbook.
 
 ### Known gaps and open items
 
-- **M3 MAAWS (Carl Gustaf):** ATP 3-21.8 Tables D-8 and D-9 lost their column headers in extraction, so I left those figures out. Needs TC 3-22.84.
+- **M3 MAAWS (Carl Gustaf):** RHS has it (`rhs_weap_maaws` ✅), so this gap matters in game. ATP 3-21.8 Tables D-8 and D-9 lost their column headers in extraction, so I left those figures out. Needs TC 3-22.84.
 - **"60-mm" M72A7:** both FM 3-21.8 and ATP 3-21.8 print 60 mm; ATP 3-21.8 elsewhere calls the M72 a 66 mm weapon. Treat the caliber as unconfirmed.
 - **Red squad weapon mix and red hand grenades:** not in the set. Needs TC 7-100.4 or a newer WEG.
 - **NGSW (XM7, XM250):** not in the set.
