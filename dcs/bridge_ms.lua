@@ -203,9 +203,30 @@ end
 
 local C = {}
 
+-- DCS accepts laser codes 1111-1788 (Hoggit, Spot.createLaser). Real codes also
+-- never use 0 or 9. An invalid code falls back to 1688 and the pilot is told,
+-- so the bomb code and the spot never disagree silently.
+local DEFAULT_CODE = 1688
+function B.validCode(c)
+  c = tonumber(c)
+  if not c or c ~= math.floor(c) or c < 1111 or c > 1788 then return false end
+  return not tostring(c):find("[09]")
+end
+
 function C.laser(m)
   local src = Unit.getByName(B.cfg.jtac_proxy)
   if not src then log("no " .. B.cfg.jtac_proxy .. " unit for the laser"); return end
+  if not B.validCode(m.code) then
+    local msg = "JTAC laser code " .. tostring(m.code) .. " is not valid in DCS; lasing on " .. DEFAULT_CODE
+    log(msg)
+    if not B.badCodeWarned then
+      trigger.action.outTextForCoalition(coalition.side.BLUE, msg, 15)
+      B.badCodeWarned = true
+    end
+    m.code = DEFAULT_CODE
+  else
+    B.badCodeWarned = nil
+  end
   local p = pt(m)
   local s = B.spots[m.id or "jtac"]
   if s and s.kind == "laser" then

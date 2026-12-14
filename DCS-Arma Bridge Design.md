@@ -4,6 +4,14 @@ Version 0.2, 12 Dec 2026. Status: Phase 0 tests and Phase 1 code written; the co
 
 Items marked **VERIFY** are things I believe but couldn't confirm. They get tested in Phase 0, before anything depends on them.
 
+**API check, 14 Dec 2026 (Hoggit wiki, pages last edited Mar 2022, so Phase 0 still decides):**
+- `S_EVENT_SHOT` does not fire for guns or autocannons; those come only through `S_EVENT_SHOOTING_START/END`. The design already handles the gun that way.
+- `S_EVENT_SHOOTING_START` carries `weapon_name` (string) and `target`. Its numeric ID moved from 22 to 23 in 2.5.5, so code must use `world.event.*` names, never numbers. `bridge_ms.lua` and the Phase 0 tests already do.
+- `Spot.createLaser` accepts codes **1111–1788** only. ACE lets the JTAC set other codes (for example 1888). `bridge_ms.lua` now checks the code: an invalid one falls back to 1688 and the pilot gets a one-time on-screen warning. A Lua test covers this.
+- The wiki gives no line-of-sight rule for `Spot.createLaser`, so the §6.3 VERIFY stands (Phase 0 Test 3 logs terrain LOS).
+- `net.dostring_in` lists the states `config`, `mission` and `export` only; `server` isn't listed. Phase 0 Test 1 still decides which state reaches the mission scripting environment.
+- Cursor on Target is no longer needed: real TAK apps aren't a goal (§7.5). Tacview ACMI is optional, only if `replay.py` should ever read Tacview recordings.
+
 ---
 
 ## 1. Goal
@@ -139,7 +147,7 @@ Example:
 
 | `t` | Rate | Fields |
 |---|---|---|
-| `laser` | 5 Hz while on | `id` (JTAC), `x`, `y` (Arma), `code` (e.g. 1688) |
+| `laser` | 5 Hz while on | `id` (JTAC), `x`, `y` (Arma), `code` (1111–1788, e.g. 1688; anything else falls back to 1688 in DCS) |
 | `laseroff` | event | `id` |
 | `ir` / `iroff` | 5 Hz / event | `id`, `x`, `y` |
 | `strobe` / `strobeoff` | 1 Hz while on / event | `id`, `x`, `y` (the JTAC's own position), `mode` (`flash` default, or `steady`) |

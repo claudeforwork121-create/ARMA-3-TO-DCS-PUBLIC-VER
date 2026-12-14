@@ -145,6 +145,20 @@ class MissionScript(unittest.TestCase):
         self.assertTrue(msgs[4]["on"])
         self.assertEqual(L.eval("ArmaBridge.drain()"), "")
 
+    def test_laser_code_check(self):
+        L = lua()
+        for c, ok in [(1688, True), (1111, True), (1788, True), (1110, False), (1789, False),
+                      (1888, False), (1609, False), (2111, False), ("x", False), (1688.5, False)]:
+            v = repr(c) if not isinstance(c, str) else '"%s"' % c
+            self.assertEqual(L.eval("ArmaBridge.validCode(%s)" % v), ok, c)
+        L.execute("""
+          ArmaBridge.cmd({ t = "laser", id = "SABER 11", lat = 41.01, lon = 44.02, code = 1888 })
+          ArmaBridge.cmd({ t = "laser", id = "SABER 11", lat = 41.02, lon = 44.02, code = 1888 })
+        """)
+        self.assertEqual(L.eval("spots[1].code"), 1688)          # fell back to the default
+        self.assertEqual(L.eval("#texts"), 1)                    # pilot warned once, not every update
+        self.assertIn("1888", L.eval("texts[1]"))
+
     def test_commands(self):
         L = lua()
         L.execute("""
