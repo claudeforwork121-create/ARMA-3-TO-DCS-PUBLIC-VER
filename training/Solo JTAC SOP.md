@@ -122,7 +122,7 @@ Volume 1 §7: once the 9-line is out, don't switch from Type 1 to Type 2/3 mid-a
 ## 6. Marking alone
 
 - **Laser:** keep the laser on from "**LASER ON**" until the bomb hits. You can't move or fight while lasing; get into a secure position first. Check the laser-target line and the final attack heading (FAH outside ±10° and inside ±45° of the LTL, Volume 1 §4).
-- **IR pointer at night:** "SPARKLE" on the target; the pilot calls "**SNAKE**" if he wants it moved. Only works if the bridge shows IR to the pilot (Phase 0 Test 3).
+- **IR pointer at night:** "SPARKLE" on the target; the pilot calls "**SNAKE**" if he can't pick it up: oscillate the pointer in a figure eight about the target (ATP 1-02.1, 2025). Only works if the bridge shows IR to the pilot (Phase 0 Test 3).
 - **Smoke:** you have to be close to throw it. Usually a 40 mm smoke round or a scripted mark. Correct from the smoke ("from the mark, 200 north").
 - **Marking yourself** (friendly position): IR strobe or a smoke colour you've briefed. Only when the pilot needs it; it also tells the enemy. **[13 Dec]** ATP 3-04.1 (public release, 2016) lists the means Army ground units use to mark friendlies: VS-17 panels, MRE heaters, IR strobes, IR chemical lights and glint tape, and says the choice depends on terrain, foliage and where the aircraft are relative to you. Brief which one you're using.
 

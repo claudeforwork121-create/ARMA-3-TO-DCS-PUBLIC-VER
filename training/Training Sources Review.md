@@ -56,6 +56,20 @@ FM 3-06.11 (644 pages) confirmed the three CQB principles and the clearing and h
 
 Public release, 330 pages. It reproduces the Army aviation **check-in brief**, the **5-Line** call for fire and the **TPM-R** brief from ATP 3-09.32, the list of ways to mark friendly units, and the definition of danger close as inside the 0.1 percent PI distance with the commander accepting risk by passing initials. Also covers JAAT, the three types of terminal attack control, and the note that high attacks help follow targets through urban areas and cut laser error but expose the aircraft to IR and RF missiles. These are now in Solo JTAC SOP §6 and §8 with a public source. Unlike JFIRE, this one can go in the public repo.
 
+### 2.3d ATP 1-02.1, *Multi-Service Brevity Codes* (25 Apr 2025) — tier 1, **read 13 Dec (ground-air words)**
+
+Public release, 88 pages. Confirms every word the night and CAS volumes use: SPARKLE, SNAKE, MATCH SPARKLE, LASER ON / LASING, CLEARED HOT, VISUAL, BLIND, NO JOY, TALLY, ABORT, BUDDY LASE, SPLASH (5 seconds before impact, called to the observer). Adds BUZZSAW and FLASHLIGHT as marking words. It has **no strobe word** and no "danger close" entry; those stay in the remarks line of the call. This is the public source for the brevity tables, so the private JFIRE is no longer the only backing.
+
+### 2.3e Supplied 21:19, identified but not yet read
+
+- **Fires:** JP 3-09.1 Laser Designation Operations (1999), JP 3-09 Joint Fire Support (2006), FM 6-30 observed fire, ATP 3-09.42 Fire Support for the BCT (2016), MCWP 3-16, ATP 3-94.2, FM 6-20-40, airspace control AFDP 3-52.
+- **Infantry:** TC 3-21.8 platoon collective tasks (2013), ATP 3-21.8 platoon (2018), FM 3-21.8, FM 3-22.9 and TC 3-22.9 rifle, FM 21-60 visual signals, rotc FM 3-25.26 land nav, STP 21-1-SMCT, STP 7-11B24, FM 3-28.
+- **Threat:** TRADOC Worldwide Equipment Guide 2015 vols 1 and 2, FM 7-100.1 OPFOR operations (2004), FM 100-2-1 and 100-2-3 (Soviet Army).
+- **Equipment:** TM 1-1520-236-10 (AH-1F), TM 9-1260-479-30 (laser designator AN/PAQ-1), TM 11-5855-239-23 and 246-10 (metascope, IR viewer), TM 9-1010-221-10 (M203), TM 11-5820-890-10-1 (AN/PRC-119A), TM 55-1520-234-23-1 (AH-1S maintenance).
+- **Marginal:** MIL-HDBK-1222G, 828A and 828B, TC 3-04.11, TC 3-04.4, AR 95-1, TC 3-04.93, ATP 4-02.2, MCTP 12-10E and 13-10L, aviation life support.
+
+All of the ones I opened carry "approved for public release" markings, except that I could not find a marking on the two night-vision TMs.
+
 ### 2.3b Supplied 13 Dec, read for the fires set but not used in the volumes
 
 - **FM 3-09.21** (Field Artillery Battalion TTP, 2001), **EXOP Oct 2018** (NTC exercise procedures), **DAFMAN 31-131** (small-arms qualification), **NAVMC 3500.61** (Marine Corps Security Force T&R), SAMS monograph *Building a Better Trojan Horse*: extracted; relevant only at the edges (fires coordination terms, training-event structure). Nothing in them changes a volume.

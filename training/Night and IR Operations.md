@@ -83,7 +83,7 @@ From JFIRE (Volume 2 §7.2):
 | Word | Meaning |
 |---|---|
 | **SPARKLE** | Mark the target with an IR pointer |
-| **SNAKE** | Wiggle the beam in a figure eight |
+| **SNAKE** | Wiggle the beam in a figure eight (ATP 1-02.1: oscillate an IR pointer in a figure eight about a target) |
 | **PULSE** | Flash the beam |
 | **STEADY** | Hold the beam still |
 | **STOP** | Turn the beam off |
@@ -132,7 +132,7 @@ The seventh JP 3-09.3 night question: mark your own position with IR, or watch t
 **In the bridge (build item, untested in DCS):** ACE strobe attached, or the scroll-wheel **IR strobe ON / OFF** action, flashes an IR beam from your position in DCS. What the pilot sees, and what you brief:
 
 - A **flashing** IR beam at your grid, 0.15 s lit every 1.5 s. It is not the steady SPARKLE on the target. Say it: "**Strobe is on me, steady SPARKLE is on the target.**"
-- The calls are **house calls** on standard brevity, not JFIRE words (§5 has no strobe word): you say "**Strobe on**", the pilot answers "**Visual**" (he sees your position) or "**Blind**" (he doesn't). If **Blind**, hold still for one more cycle, then re-read your grid; don't move.
+- The calls are **house calls** on standard brevity (there is no strobe word in the brevity list, and none in JFIRE §5): you say "**Strobe on**", the pilot answers "**Visual**" (he sees your position) or "**Blind**" (he doesn't). **[13 Dec]** ATP 1-02.1 (25 Apr 2025, public release) defines VISUAL as sighting of a friendly aircraft *or ground position* and BLIND as no visual contact with a friendly ground position, so those two answers are real brevity. The same list has **BUZZSAW** (a chemical light-stick on a string, swung overhead to mark a friendly position) and **FLASHLIGHT** (a helicopter turns on its IR floodlight to help an escort see the ground), if you want a non-strobe mark. If **Blind**, hold still for one more cycle, then re-read your grid; don't move.
 - Danger close only: strobe on, he calls **Visual**, you clear him, "**Strobe off**" as soon as he is off target.
 - If Arma goes quiet the DCS side drops the strobe after 4 s, so a frozen game can't leave a false mark. If the pilot still sees one after you dropped it, say "**Strobe off, no mark on me**" and re-read your grid.
 - If Test 8 shows the beam can't be seen, the bridge falls back to a flashing dot 15 m from you. That looks like a pointer spot: say "flashing dot at my position is not a target mark" in the brief.
