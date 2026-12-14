@@ -1,12 +1,13 @@
 # DCS ↔ Arma 3 Bridge: Phase 0
 
-Seven small tests that answer the open questions in the design doc before any real bridge code depends on them. Each test is independent: do them in any order, one evening at a time. Fill in the results table at the bottom and paste it back to Claude.
+Eight small tests that answer the open questions in the design doc before any real bridge code depends on them. Each test is independent: do them in any order, one evening at a time. Fill in the results table at the bottom and paste it back to Claude.
 
 ```
 phase0/
   dcs/Hooks/ArmaBridge_Test1_State.lua      Test 1  (DCS hook)
   dcs/Missions/ArmaBridge_Test2_Weapons.lua Test 2  (DCS mission script)
   dcs/Missions/ArmaBridge_Test3_Laser.lua   Test 3  (DCS mission script)
+  dcs/Missions/ArmaBridge_Test8_Strobe.lua  Test 8  (DCS mission script; night; IR strobe)
   arma/bridge_fnc_orient.sqf                shared helper for Tests 4-7
   arma/test4_proxy_smooth.sqf               Test 4
   arma/test5_aa_lock.sqf                    Test 5
@@ -57,6 +58,25 @@ Answers: whether each weapon is tracked to impact (`IMPACT` line with a small `l
    - **Green smoke**: visible on the target?
 
 Answers: whether a scripted laser guides real LGBs, and whether the stand-in JTAC needs line of sight (it decides how the bridge places that unit).
+
+---
+
+### Test 8: Scripted IR strobe on the JTAC (30 min, DCS only, night)
+
+Decides whether the bridge can show "this is where the JTAC is" to a pilot on NVGs (Volume 10 §7, §11). It needs only DCS.
+
+1. Mission Editor, Caucasus, **night**, low moon. Player A-10C II with NVGs.
+2. Place a blue infantry unit on open flat ground **9 km (5 nm)** from the start point. Name it exactly `STROBE_JTAC`.
+3. Trigger: MISSION START → DO SCRIPT FILE → `ArmaBridge_Test8_Strobe.lua`.
+4. In flight: **F10 → Bridge Test 8**. Try each item and note how far out you can see it:
+   - **Flash, beam up 120 m** (the bridge default)
+   - **Flash, beam up 400 m**
+   - **Flash, ground dot 15 m away** (fallback)
+   - **Steady, beam up 120 m**
+   - **Range to JTAC** prints the distance so you can write the ranges down.
+5. Answer: seen at 2 / 5 / 10 nm? Looks like a flash or a flicker? Visible **without** NVGs? Visible in the LITENING? Does "ground dot" look like a pointer spot (it must not be mistaken for a target mark)? Any `createInfraRed FAILED` in `dcs.log`?
+
+If "beam up" does not draw, set `strobe_geom = "ground"` in `B.cfg` of `dcs/bridge_ms.lua` and brief the pilot that the strobe is a flashing dot at the JTAC, never the steady SPARKLE on the target.
 
 ---
 
@@ -154,6 +174,9 @@ Answers: whether the bridge's stand-in jet appears on the tablet by itself, or w
 | 3 | NO-LOS proxy: TGP sees spot / GBU-12 hits? | |
 | 3 | Bomb follows a moved spot? | |
 | 3 | IR pointer visible on NVGs? Smoke OK? | |
+| 8 | Beam up: seen on NVGs at 2 / 5 / 10 nm? flash or flicker? seen without NVGs? | |
+| 8 | Ground dot: same, and does it look like a pointer spot? | |
+| 8 | Any `createInfraRed FAILED` in dcs.log? | |
 | 4 | sim=false: avg/max error, smooth?, gear?, sound? | |
 | 4 | sim=true: avg/max error, smooth?, gear?, sound? | |
 | 5 | Not hidden: Titan lock / Cheetah fires / HIT lines | |

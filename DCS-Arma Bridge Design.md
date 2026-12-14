@@ -142,6 +142,7 @@ Example:
 | `laser` | 5 Hz while on | `id` (JTAC), `x`, `y` (Arma), `code` (e.g. 1688) |
 | `laseroff` | event | `id` |
 | `ir` / `iroff` | 5 Hz / event | `id`, `x`, `y` |
+| `strobe` / `strobeoff` | 1 Hz while on / event | `id`, `x`, `y` (the JTAC's own position), `mode` (`flash` default, or `steady`) |
 | `smoke` | event | `x`, `y`, `color` (green/red/white/orange/blue) |
 | `unit` | every 2–5 s per mirrored unit | `id`, `side` (blue/red), `kind` (`inf_team`, `apc`, `tank`, `truck`, `aaa`, `sam_manpads`…), `x`, `y`, `hdg` |
 | `unitgone` | event | `id`, `dead` true/false |
@@ -184,6 +185,7 @@ Commands from Arma:
 |---|---|
 | `laser` | `Spot.createLaser(jtacProxy, nil, point, code)` the first time, then `spot:setPoint(point)`. `laseroff` → `spot:destroy()` |
 | `ir` | `Spot.createInfraRed(jtacProxy, nil, point)` |
+| `strobe` | A blue infantry unit is spawned at the JTAC's point (the beam needs a source object there; respawned if he moves more than 10 m). Every 0.05 s a scheduler creates `Spot.createInfraRed(strobeUnit, nil, point 120 m straight up)` for the lit 0.15 s of each 1.5 s cycle and destroys it for the rest. Refreshed at 1 Hz; **dropped after 4 s without a refresh**. `strobeoff` → destroy spot and unit. Fallback geometry `strobe_geom = "ground"`: a dot 15 m away. **UNTESTED**: Phase 0 Test 8 |
 | `smoke` | `trigger.action.smoke(point, trigger.smokeColor.Green)` (and so on). DCS smoke lasts about 5 min |
 | `unit` | First time: `coalition.addGroup(country, Group.Category.GROUND, groupTable)`. After that: a new route to the latest point (smooth but lags) or respawn if it jumped more than 200 m |
 | `unitgone` | `Unit.destroy()`, or `trigger.action.explosion` at its point if `dead` so it burns on the pod |
@@ -278,7 +280,7 @@ Stored in `weapon_map.json`, loaded by the DLL.
 
 | Phase | Deliverable | Done when |
 |---|---|---|
-| 0. Spikes | Seven throwaway tests: `net.dostring_in` state name; weapon tracking via `S_EVENT_SHOT` gives positions to impact; `Spot.createLaser` from a scripted proxy guides a GBU-12; `createVehicleLocal` proxy animates and interpolates smoothly; AA can lock a hidden server vehicle; arma-rs callback round-trip; shadow jet appears on cTab Blue Force Tracking | Each one has a yes/no answer written in this doc |
+| 0. Spikes | Eight throwaway tests: `net.dostring_in` state name; weapon tracking via `S_EVENT_SHOT` gives positions to impact; `Spot.createLaser` from a scripted proxy guides a GBU-12; `createVehicleLocal` proxy animates and interpolates smoothly; AA can lock a hidden server vehicle; arma-rs callback round-trip; shadow jet appears on cTab Blue Force Tracking; a flashing scripted IR beam works as the JTAC's strobe on NVGs | Each one has a yes/no answer written in this doc |
 | 1. Terrain | Gori box in Arma (SRTM 1 arc-second + OSM via Terrain Builder/QGIS), `transform.json` from calibration | Under 5 m RMS on the landmarks |
 | 2. Live jet (R1) | Export.lua → DLL → server → clients | Players see a smooth jet; under 100 ms display latency on LAN |
 | 3. Weapons (R2) | Shot/pos/impact pipeline, weapon map, gun mode | GBU-12, Mk-82, Maverick, rockets and gun all land in Arma within 10 m of the transformed DCS impact |

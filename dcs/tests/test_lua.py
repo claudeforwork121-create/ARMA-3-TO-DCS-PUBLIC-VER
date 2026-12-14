@@ -22,11 +22,18 @@ function mkunit(name) return { getName = function() return name end, isExist = f
   getDesc = function() return { category = 0 } end, getPoint = function() return { x = 0, y = 3000, z = 0 } end } end
 jet = mkunit("HAWG 11")
 proxy = mkunit("JTAC_PROXY")
-Unit.getByName = function(n) if n == "JTAC_PROXY" then return proxy end return nil end
-coalition = { side = { BLUE = 2 }, getPlayers = function(s) return { jet } end, addGroup = function(c, cat, g) added[#added+1] = g end, addStaticObject = function() end }
+placed = {}
+Unit.getByName = function(n) if n == "JTAC_PROXY" then return proxy end return placed[n] end
+coalition = { side = { BLUE = 2 }, getPlayers = function(s) return { jet } end,
+  addGroup = function(c, cat, g) added[#added+1] = g
+    for _, u in ipairs(g.units) do placed[u.name] = mkunit(u.name) end
+    groups[g.name] = { destroy = function() destroyed[#destroyed+1] = g.name; groups[g.name] = nil end } end,
+  addStaticObject = function() end }
+groups = {}
+destroyed = {}
 added = {}
 country = { id = { USA = 2, RUSSIA = 0 } }
-Group = { Category = { GROUND = 2 }, getByName = function() return nil end }
+Group = { Category = { GROUND = 2 }, getByName = function(n) return groups[n] end }
 spots = {}
 Spot = { createLaser = function(src, off, p, code)
            local s = { p = p, code = code, alive = true }
@@ -34,7 +41,7 @@ Spot = { createLaser = function(src, off, p, code)
            function s:setCode(c) self.code = c end
            function s:destroy() self.alive = false end
            spots[#spots+1] = s; return s end,
-         createInfraRed = function(src, off, p) local s = { p = p, ir = true }; function s:setPoint(q) self.p = q end; function s:destroy() self.alive = false end; spots[#spots+1] = s; return s end }
+         createInfraRed = function(src, off, p) local s = { p = p, ir = true, alive = true, src = src }; function s:setPoint(q) self.p = q end; function s:destroy() self.alive = false end; spots[#spots+1] = s; return s end }
 texts = {}
 trigger = { action = { smoke = function(p, c) smoked = c end, outTextForCoalition = function(s, t) texts[#texts+1] = t end, explosion = function(p, pw) boom = pw end } }
 require = nil
@@ -50,6 +57,58 @@ def lua():
 
 
 class MissionScript(unittest.TestCase):
+    def test_strobe(self):
+        L = lua()
+        L.execute("spots = {}; added = {}")               # drop whatever load-time code made
+        L.execute("""
+          ArmaBridge.cmd({ t = "strobe", id = "SABER 11", lat = 41.01, lon = 44.02, mode = "flash" })
+          sched = {}
+        """)
+        self.assertEqual(L.eval("#added"), 1)                       # one source unit, spawned at the JTAC
+        self.assertEqual(L.eval("added[1].units[1].type"), "Soldier M4")
+        self.assertEqual(L.eval("ArmaBridge.strobes['SABER 11'].mode"), "flash")
+        # lit part of the cycle: spot is created, pointing straight up from the JTAC
+        L.execute("now = ArmaBridge.strobes['SABER 11'].t0 + 0.05; ArmaBridge.strobes['SABER 11'].last = now; ArmaBridge.tickStrobe(nil, now)")
+        self.assertEqual(L.eval("#spots"), 1)
+        self.assertTrue(L.eval("spots[1].alive"))
+        self.assertAlmostEqual(L.eval("spots[1].p.y - ArmaBridge.strobes['SABER 11'].p.y"), 120, places=3)
+        self.assertAlmostEqual(L.eval("spots[1].p.x - ArmaBridge.strobes['SABER 11'].p.x"), 0, places=3)
+        # dark part of the cycle: spot destroyed
+        L.execute("now = ArmaBridge.strobes['SABER 11'].t0 + 0.5; ArmaBridge.strobes['SABER 11'].last = now; ArmaBridge.tickStrobe(nil, now)")
+        self.assertFalse(L.eval("spots[1].alive"))
+        # next cycle: a new spot
+        L.execute("now = ArmaBridge.strobes['SABER 11'].t0 + 1.5 + 0.05; ArmaBridge.strobes['SABER 11'].last = now; ArmaBridge.tickStrobe(nil, now)")
+        self.assertEqual(L.eval("#spots"), 2)
+        self.assertTrue(L.eval("spots[2].alive"))
+        # refresh with a small move: same unit; a big move: new unit at the new spot, old one destroyed
+        L.execute('ArmaBridge.cmd({ t = "strobe", id = "SABER 11", lat = 41.01005, lon = 44.02 })')
+        self.assertEqual(L.eval("#added"), 1)
+        L.execute('ArmaBridge.cmd({ t = "strobe", id = "SABER 11", lat = 41.02, lon = 44.02 })')
+        self.assertEqual(L.eval("#added"), 2)
+        self.assertEqual(L.eval("destroyed[1]"), "ABSTROBE_1")
+        self.assertFalse(L.eval("spots[2].alive"))                  # old beam dropped with the old source
+        # steady mode stays lit through the dark part of the cycle
+        L.execute('ArmaBridge.cmd({ t = "strobe", id = "SABER 11", lat = 41.02, lon = 44.02, mode = "steady" })')
+        L.execute("now = ArmaBridge.strobes['SABER 11'].t0 + 0.9; ArmaBridge.strobes['SABER 11'].last = now; ArmaBridge.tickStrobe(nil, now)")
+        self.assertTrue(L.eval("ArmaBridge.strobes['SABER 11'].spot ~= nil"))
+        # off: beam and unit gone
+        L.execute('ArmaBridge.cmd({ t = "strobeoff", id = "SABER 11" })')
+        self.assertTrue(L.eval("next(ArmaBridge.strobes) == nil"))
+        self.assertEqual(L.eval("destroyed[#destroyed]"), "ABSTROBE_2")
+
+    def test_strobe_timeout_and_cap(self):
+        L = lua()
+        L.execute("spots = {}; added = {}")
+        L.execute('ArmaBridge.cmd({ t = "strobe", id = "A", lat = 41.01, lon = 44.02, mode = "steady" })')
+        L.execute("local s = ArmaBridge.strobes.A; now = s.last + 1; ArmaBridge.tickStrobe(nil, now)")
+        self.assertTrue(L.eval("ArmaBridge.strobes.A.spot ~= nil"))
+        L.execute("local s = ArmaBridge.strobes.A; now = s.last + 4.5; ArmaBridge.tickStrobe(nil, now)")   # Arma went quiet
+        self.assertTrue(L.eval("ArmaBridge.strobes.A == nil"))
+        self.assertFalse(L.eval("spots[1].alive"))
+        for i in range(6):
+            L.execute(f'ArmaBridge.cmd({{ t = "strobe", id = "U{i}", lat = 41.01, lon = 44.02 }})')
+        self.assertEqual(L.eval("(function() local n = 0 for _ in pairs(ArmaBridge.strobes) do n = n + 1 end return n end)()"), 4)
+
     def test_syntax_all(self):
         L = lupa.LuaRuntime()
         chk = L.eval("function(s) local f, e = load(s) return f ~= nil, e end")

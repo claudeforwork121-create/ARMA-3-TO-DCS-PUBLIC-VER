@@ -31,6 +31,14 @@ B.cfg = B.cfg or {
   pilot_unit = nil,         -- unit name; nil = first human player in a blue aircraft
   jtac_proxy = "JTAC_PROXY",
   weapon_rate = 0.1,        -- s between wpos updates
+  -- IR strobe for the JTAC's own position (Vol 10 s7). UNTESTED in DCS: see phase0 Test 8.
+  strobe_geom = "up",       -- "up": beam straight up from the JTAC; "ground": spot on the ground 15 m away
+  strobe_len_m = 120,       -- beam length for "up"
+  strobe_period = 1.5,      -- s per flash cycle
+  strobe_on = 0.15,         -- s lit per cycle
+  strobe_timeout = 4,       -- s without a refresh from Arma before the strobe is dropped (stale mark = fratricide risk)
+  strobe_max = 4,
+  strobe_tick = 0.05,
   debug = false,
 }
 
@@ -38,6 +46,8 @@ B.seq = 0
 B.queue = {}
 B.weapons = {}
 B.spots = {}
+B.strobes = {}
+B.strobeN = 0
 B.units = {}
 B.mode = "hook"
 
@@ -228,6 +238,91 @@ function C.iroff(m)
   if s then s.spot:destroy(); B.spots[key] = nil end
 end
 
+-- ---- IR strobe -------------------------------------------------------------
+-- A beam needs a source object AT the JTAC, so each strobe spawns its own blue infantry
+-- unit there and flashes an IR spot from it. Arma refreshes the strobe at 1 Hz; if the
+-- refreshes stop, the strobe is dropped (a stale strobe would mark a position nobody is at).
+
+local function strobeTarget(s)
+  local g = B.cfg.strobe_geom
+  if g == "ground" then
+    -- a bright dot on the ground. WARNING: looks like a pointer spot; brief the pilot (Vol 10 s7)
+    local x, z = s.p.x + 15, s.p.z
+    return { x = x, y = land.getHeight({ x = x, y = z }) + 0.2, z = z }
+  end
+  return { x = s.p.x, y = s.p.y + B.cfg.strobe_len_m, z = s.p.z }
+end
+
+local function strobeKill(id)
+  local s = B.strobes[id]
+  if not s then return end
+  if s.spot then s.spot:destroy(); s.spot = nil end
+  local g = s.group and Group.getByName(s.group)
+  if g then g:destroy() end
+  B.strobes[id] = nil
+end
+
+local function strobeSpawn(s)
+  if s.spot then s.spot:destroy(); s.spot = nil end
+  local old = s.group and Group.getByName(s.group)
+  if old then old:destroy() end
+  B.strobeN = B.strobeN + 1
+  local name = "ABSTROBE_" .. B.strobeN
+  coalition.addGroup(country.id.USA, Group.Category.GROUND, {
+    name = name, task = "Ground Nothing", hidden = true,
+    units = { { name = name .. "_1", type = "Soldier M4", x = s.p.x, y = s.p.z, heading = 0, skill = "Average" } },
+  })
+  s.group, s.unit = name, name .. "_1"
+end
+
+function C.strobe(m)
+  local id = tostring(m.id or "jtac")
+  local p = pt(m)
+  local now = timer.getTime()
+  local s = B.strobes[id]
+  if not s then
+    local n = 0
+    for _ in pairs(B.strobes) do n = n + 1 end
+    if n >= B.cfg.strobe_max then log("too many strobes, ignoring " .. id); return end
+    s = { id = id, t0 = now, p = p }
+    B.strobes[id] = s
+    strobeSpawn(s)
+  end
+  s.mode = (m.mode == "steady") and "steady" or "flash"
+  s.last = now
+  local dx, dz = p.x - s.p.x, p.z - s.p.z
+  if dx * dx + dz * dz > 10 * 10 then      -- the JTAC moved: new source unit at the new spot
+    s.p = p
+    strobeSpawn(s)
+  end
+end
+
+function C.strobeoff(m)
+  strobeKill(tostring(m.id or "jtac"))
+end
+
+function B.tickStrobe(_, t)
+  local now = timer.getTime()
+  for id, s in pairs(B.strobes) do
+    if now - s.last > B.cfg.strobe_timeout then
+      log("strobe " .. id .. " timed out")
+      strobeKill(id)
+    else
+      local u = s.unit and Unit.getByName(s.unit)
+      if u and u:isExist() then
+        local want = (s.mode == "steady") or (((now - s.t0) % B.cfg.strobe_period) < B.cfg.strobe_on)
+        if want and not s.spot then
+          local ok, sp = pcall(Spot.createInfraRed, u, { x = 0, y = 1, z = 0 }, strobeTarget(s))
+          if ok then s.spot = sp elseif not s.warned then s.warned = true; log("strobe spot failed: " .. tostring(sp)) end
+        elseif not want and s.spot then
+          s.spot:destroy(); s.spot = nil
+        end
+      end
+    end
+  end
+  return t + B.cfg.strobe_tick
+end
+
 function C.smoke(m)
   trigger.action.smoke(pt(m), SMOKE[m.color or "green"] or 0)
 end
@@ -388,6 +483,7 @@ function B.start()
   end
   world.addEventHandler(H)
   timer.scheduleFunction(B.tickWeapons, nil, timer.getTime() + 1)
+  timer.scheduleFunction(B.tickStrobe, nil, timer.getTime() + 1)
   log("started, transport = " .. B.mode)
 end
 

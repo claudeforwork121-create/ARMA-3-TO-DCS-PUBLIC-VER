@@ -129,6 +129,14 @@ The seventh JP 3-09.3 night question: mark your own position with IR, or watch t
 - **Your own grid** is always the first and safest way to tell him where you are.
 - **Danger close at night:** strobe **on** for the attack, **off** as soon as he's off target.
 
+**In the bridge (build item, untested in DCS):** ACE strobe attached, or the scroll-wheel **IR strobe ON / OFF** action, flashes an IR beam from your position in DCS. What the pilot sees, and what you brief:
+
+- A **flashing** IR beam at your grid, 0.15 s lit every 1.5 s. It is not the steady SPARKLE on the target. Say it: "**Strobe is on me, steady SPARKLE is on the target.**"
+- The calls are **house calls** on standard brevity, not JFIRE words (§5 has no strobe word): you say "**Strobe on**", the pilot answers "**Visual**" (he sees your position) or "**Blind**" (he doesn't). If **Blind**, hold still for one more cycle, then re-read your grid; don't move.
+- Danger close only: strobe on, he calls **Visual**, you clear him, "**Strobe off**" as soon as he is off target.
+- If Arma goes quiet the DCS side drops the strobe after 4 s, so a frozen game can't leave a false mark. If the pilot still sees one after you dropped it, say "**Strobe off, no mark on me**" and re-read your grid.
+- If Test 8 shows the beam can't be seen, the bridge falls back to a flashing dot 15 m from you. That looks like a pointer spot: say "flashing dot at my position is not a target mark" in the brief.
+
 ---
 
 ## 8. IR safety and fratricide
@@ -172,7 +180,7 @@ For night CAS to work, the bridge needs to put these into DCS so the pilot sees 
 |---|---|---|
 | Your IR pointer spot on the target | `Spot.createInfraRed` from a ground unit at your position to the target point | **Phase 0 Test 3** checks it |
 | Your laser spot | `Spot.createLaser` with your code | **Phase 0 Test 3** |
-| Your IR strobe / your position | An object or effect in DCS at your position that shows on NVGs | **Not yet designed.** Option: a short IR pointer beam pointed straight up from your position (*to test*) |
+| Your IR strobe / your position | `strobe` / `strobeoff` messages: a unit spawned at your position flashes an IR beam straight up (0.15 s every 1.5 s); dropped after 4 s without a refresh | **Built; untested in DCS.** Phase 0 Test 8 decides beam-up or ground-dot. ACE strobe class name must be verified (`strobe_classes`) |
 | IR chemlights / IR grenades near the target | Same as the strobe | Not yet designed; low priority |
 | Mission date, time and weather | Set both sims identically | Scenario generator writes both (§ generator README) |
 | The jet's IR pointer back into Arma (MATCH SPARKLE) | Read the A-10C's TGP IR marker from DCS, draw a beam in Arma | **Future**; not in Phase 1 |

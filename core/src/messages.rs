@@ -136,8 +136,8 @@ pub fn to_sqf(msg: &DcsMsg, tf: &Transform, wm: &WeaponMap) -> (&'static str, St
     }
 }
 
-const ARMA_TYPES: &[&str] = &["laser", "laseroff", "ir", "iroff", "smoke", "unit", "unitgone", "static", "hit", "notice"];
-const NEEDS_XY: &[&str] = &["laser", "ir", "smoke", "unit", "static"];
+const ARMA_TYPES: &[&str] = &["laser", "laseroff", "ir", "iroff", "strobe", "strobeoff", "smoke", "unit", "unitgone", "static", "hit", "notice"];
+const NEEDS_XY: &[&str] = &["laser", "ir", "strobe", "smoke", "unit", "static"];
 
 /// Validate an Arma -> DCS message from SQF, convert x,y to lat/lon, stamp seq/ts.
 pub fn arma_to_wire(json: &str, tf: &Transform, seq: u64, ts: f64) -> Result<String, String> {
@@ -164,6 +164,13 @@ pub fn arma_to_wire(json: &str, tf: &Transform, seq: u64, ts: f64) -> Result<Str
         let ok = s.len() == 4 && b[0] == b'1' && (b'5'..=b'7').contains(&b[1]) && (b'1'..=b'8').contains(&b[2]) && (b'1'..=b'8').contains(&b[3]);
         if !ok {
             return Err(format!("invalid laser code {code}"));
+        }
+    }
+    if t == "strobe" {
+        // flash (default) or steady; anything else is a sender bug, not a silent default
+        match o.get("mode").and_then(Value::as_str) {
+            None | Some("flash") | Some("steady") => {}
+            Some(m) => return Err(format!("invalid strobe mode '{m}'")),
         }
     }
     if t == "notice" && o.get("text").and_then(Value::as_str).is_none_or(str::is_empty) {
@@ -251,6 +258,14 @@ mod tests {
         assert!(arma_to_wire(r#"{"t":"laser","id":"a","x":1,"y":1,"code":1999}"#, &t, 1, 0.0).is_err());
         assert!(arma_to_wire(r#"{"t":"laser","id":"a","x":1,"y":1,"code":1589}"#, &t, 1, 0.0).is_err());
         assert!(arma_to_wire(r#"{"t":"bogus"}"#, &t, 1, 0.0).is_err());
+        // IR strobe: position converted like the other spots; mode checked; off needs no position
+        let st = arma_to_wire(r#"{"t":"strobe","id":"SABER 11","x":8000,"y":8000,"mode":"flash"}"#, &t, 2, 1.0).unwrap();
+        let sv: Value = serde_json::from_str(&st).unwrap();
+        assert!((sv["lat"].as_f64().unwrap() - 41.984185).abs() < 1e-4 && sv.get("x").is_none() && sv["mode"] == "flash");
+        assert!(arma_to_wire(r#"{"t":"strobe","id":"a","x":1,"y":1}"#, &t, 1, 0.0).is_ok());
+        assert!(arma_to_wire(r#"{"t":"strobe","id":"a","x":1,"y":1,"mode":"rapid"}"#, &t, 1, 0.0).is_err());
+        assert!(arma_to_wire(r#"{"t":"strobe","id":"a","mode":"flash"}"#, &t, 1, 0.0).is_err());
+        assert!(arma_to_wire(r#"{"t":"strobeoff","id":"a"}"#, &t, 1, 0.0).is_ok());
         assert!(arma_to_wire(r#"{"t":"smoke","color":"green"}"#, &t, 1, 0.0).is_err());
         assert!(arma_to_wire(r#"{"t":"notice","text":"BINGO"}"#, &t, 1, 0.0).is_ok());
         assert!(arma_to_wire(r#"{"t":"notice","text":""}"#, &t, 1, 0.0).is_err());

@@ -28,6 +28,7 @@ if (isNil "bridge_cfg") then {
         ["gun_spread_mil", 5],
         ["gun_ammo", "B_30mm_HE"],                            // used when weapon_map gives the fallback for the gun
         ["laser_hz", 5],
+        ["strobe_classes", ["ACE_IR_Strobe_Effect"]],         // attached-object classes that count as a lit strobe. VERIFY: attach one, run  attachedObjects player apply {typeOf _x}
         ["smooth_tc", 0.08]
     ];
 };
@@ -207,6 +208,45 @@ if (isServer) then {
         };
     };
 
+    // IR strobe (Volume 10 s7): the JTAC's own position marked for the pilot.
+    // ON when the player has an ACE-attached strobe (class in strobe_classes) or has switched the
+    // scroll-wheel strobe on. Refreshed at 1 Hz with the current position; DCS drops it after 4 s of silence.
+    // Only on request, or for danger close. The scroll-wheel actions are added in the client section below.
+    bridge_strobeOn = createHashMap;
+    bridge_fnc_strobeMode = {
+        params ["_u"];
+        private _m = _u getVariable ["bridge_strobe", ""];
+        if (_m == "") then {
+            private _cls = bridge_cfg getOrDefault ["strobe_classes", []];
+            if (((attachedObjects _u) findIf { (typeOf _x) in _cls }) >= 0) then { _m = "flash" };
+        };
+        _m
+    };
+    [] spawn {
+        while { true } do {
+            {
+                private _u = _x;
+                private _id = name _u;
+                private _m = [_u] call bridge_fnc_strobeMode;
+                if (alive _u && _m != "") then {
+                    private _p = getPosWorld _u;
+                    [createHashMapFromArray [["t", "strobe"], ["id", _id], ["x", _p select 0], ["y", _p select 1], ["mode", _m]]] call bridge_fnc_send;
+                    if !(bridge_strobeOn getOrDefault [_id, false]) then {
+                        bridge_strobeOn set [_id, true];
+                        ["STROBE", [["id", _id], ["on", 1], ["x", (_p select 0) toFixed 1], ["y", (_p select 1) toFixed 1]]] call bridge_log;
+                    };
+                } else {
+                    if (bridge_strobeOn getOrDefault [_id, false]) then {
+                        [createHashMapFromArray [["t", "strobeoff"], ["id", _id]]] call bridge_fnc_send;
+                        bridge_strobeOn set [_id, false];
+                        ["STROBE", [["id", _id], ["on", 0]]] call bridge_log;
+                    };
+                };
+            } forEach (allPlayers - entities "HeadlessClient_F");
+            sleep 1;
+        };
+    };
+
     // smoke grenades and 40 mm smoke from players -> DCS smoke when they settle
     bridge_fnc_watchSmoke = {
         params ["_unit"];
@@ -311,4 +351,19 @@ if (hasInterface) then {
         bridge_proxy setVelocity (_st select 7);
         bridge_proxy animateSource ["gear", 1 - (_st select 9), true];   // VERIFY source name for your proxy model
     }];
+
+    // IR strobe scroll-wheel actions (the "virtual" strobe; works without the ACE item).
+    // They set bridge_strobe on the player, which the server loop above reads.
+    bridge_fnc_strobeActions = {
+        params ["_u"];
+        _u addAction ["<t color='#ff8800'>IR strobe ON (flash)</t>", { (_this select 0) setVariable ["bridge_strobe", "flash", true]; hint "IR strobe ON. Everyone with NVGs sees it. Off when the jet is off target."; },
+            nil, 0.4, false, true, "", "(_target getVariable ['bridge_strobe', '']) == ''"];
+        _u addAction ["<t color='#ff8800'>IR strobe OFF</t>", { (_this select 0) setVariable ["bridge_strobe", "", true]; hint "IR strobe OFF"; },
+            nil, 0.4, false, true, "", "(_target getVariable ['bridge_strobe', '']) != ''"];
+    };
+    [] spawn {
+        waitUntil { sleep 0.5; !isNull player };
+        [player] call bridge_fnc_strobeActions;
+        player addEventHandler ["Respawn", { [_this select 0] call bridge_fnc_strobeActions; }];
+    };
 };
