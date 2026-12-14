@@ -1,0 +1,7 @@
+# Landmarks for calibrate.py. Lines starting with # are ignored.
+# lat/lon: from DCS (decimal degrees or DMS like N41°59'07.2"). arma_x/arma_y: getPosASL in Arma.
+# Heights optional (metres above sea level). use: y/n to include in the fit.
+# Pick 10-20 sharp, unmistakable points spread over the WHOLE box:
+#   bridge ends, road junctions, rail crossings, field corners, runway ends.
+name,lat,lon,arma_x,arma_y,dcs_ground_m,arma_ground_m,use,notes
+example_bridge_N_end,41.98520,44.11240,5210.5,7480.2,588,590,y,delete this row

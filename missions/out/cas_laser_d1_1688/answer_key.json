@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "mode": "cas_laser",
+  "level": "J4",
+  "description": "LGB with ground designator, tank in treeline",
+  "difficulty": 1,
+  "seed": 1688,
+  "callsigns": {
+    "jtac": "SABER 11",
+    "aircraft": "HAWG 11"
+  },
+  "ai_skill": 0.35,
+  "time_limit_min": 30,
+  "no_air": false,
+  "date": [
+    2026,
+    6,
+    4,
+    13,
+    30
+  ],
+  "night": false,
+  "moon_illum": 0.82,
+  "weather": {
+    "overcast": 0.2,
+    "fog": 0.03,
+    "wind_dir": 220,
+    "wind_kt": 6,
+    "vis_km": 10
+  },
+  "jtac": {
+    "x": 6462.0,
+    "y": 7563.3,
+    "mgrs": "38T MM 2506 4796"
+  },
+  "targets": [
+    {
+      "id": "T1",
+      "kind": "vehicles",
+      "roles": [
+        "tank"
+      ],
+      "terrain": "forest",
+      "x": 7007.6,
+      "y": 5754.2,
+      "r": 400,
+      "keypad": "B2-6",
+      "priority": 1,
+      "ips": [
+        {
+          "ip": "RIVET",
+          "heading_true": 144,
+          "dist_nm": 7.6,
+          "ltl_offset": 19,
+          "laser_ok": true,
+          "threats": [],
+          "score": 0.0
+        },
+        {
+          "ip": "ANVIL",
+          "heading_true": 184,
+          "dist_nm": 8.2,
+          "ltl_offset": 21,
+          "laser_ok": true,
+          "threats": [],
+          "score": 0.0
+        },
+        {
+          "ip": "FORGE",
+          "heading_true": 355,
+          "dist_nm": 5.8,
+          "ltl_offset": 168,
+          "laser_ok": false,
+          "threats": [],
+          "score": 20.0
+        }
+      ]
+    }
+  ],
+  "ad": [],
+  "patrols": [],
+  "civilians": {
+    "count": 0,
+    "inside": false,
+    "near": "T1"
+  },
+  "injects": [
+    {
+      "type": "laser_fail",
+      "t_min": 20.6,
+      "target": "T1"
+    }
+  ],
+  "laser_code": 1624,
+  "auth": {
+    "GM": "ZD",
+    "JG": "VF",
+    "KE": "VX",
+    "ZH": "KK"
+  },
+  "loadout": "2 \u00d7 GBU-12, GAU-8",
+  "holding": "ASPEN"
+}

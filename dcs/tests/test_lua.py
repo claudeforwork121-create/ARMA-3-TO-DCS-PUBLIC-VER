@@ -1,0 +1,152 @@
+"""Run the DCS Lua against a stubbed DCS API (lupa).  python3 -m unittest test_lua -v"""
+import json, os, unittest
+import lupa
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+STUB = r"""
+log_lines = {}
+env = { info = function(s) log_lines[#log_lines+1] = s end }
+now = 100
+timer = { getTime = function() return now end, scheduleFunction = function(f, a, t) sched[#sched+1] = {f=f, t=t} end }
+sched = {}
+world = { event = { S_EVENT_SHOT = 1, S_EVENT_SHOOTING_START = 23, S_EVENT_SHOOTING_END = 24, S_EVENT_DEAD = 8, S_EVENT_CRASH = 5, S_EVENT_PILOT_DEAD = 9 },
+          addEventHandler = function(h) handler = h end }
+coord = { LOtoLL = function(p) return 41.0 + p.x / 111000, 44.0 + p.z / 83000, p.y end,
+          LLtoLO = function(lat, lon, a) return { x = (lat - 41.0) * 111000, y = 0, z = (lon - 44.0) * 83000 } end }
+land = { getHeight = function(p) return 500 end }
+Weapon = { Category = { SHELL = 0, MISSILE = 1, ROCKET = 2, BOMB = 3 } }
+Unit = { Category = { AIRPLANE = 0 } }
+function mkunit(name) return { getName = function() return name end, isExist = function() return true end,
+  getDesc = function() return { category = 0 } end, getPoint = function() return { x = 0, y = 3000, z = 0 } end } end
+jet = mkunit("HAWG 11")
+proxy = mkunit("JTAC_PROXY")
+Unit.getByName = function(n) if n == "JTAC_PROXY" then return proxy end return nil end
+coalition = { side = { BLUE = 2 }, getPlayers = function(s) return { jet } end, addGroup = function(c, cat, g) added[#added+1] = g end, addStaticObject = function() end }
+added = {}
+country = { id = { USA = 2, RUSSIA = 0 } }
+Group = { Category = { GROUND = 2 }, getByName = function() return nil end }
+spots = {}
+Spot = { createLaser = function(src, off, p, code)
+           local s = { p = p, code = code, alive = true }
+           function s:setPoint(q) self.p = q end
+           function s:setCode(c) self.code = c end
+           function s:destroy() self.alive = false end
+           spots[#spots+1] = s; return s end,
+         createInfraRed = function(src, off, p) local s = { p = p, ir = true }; function s:setPoint(q) self.p = q end; function s:destroy() self.alive = false end; spots[#spots+1] = s; return s end }
+texts = {}
+trigger = { action = { smoke = function(p, c) smoked = c end, outTextForCoalition = function(s, t) texts[#texts+1] = t end, explosion = function(p, pw) boom = pw end } }
+require = nil
+"""
+
+
+def lua():
+    L = lupa.LuaRuntime(unpack_returned_tuples=True)
+    L.execute(STUB)
+    with open(os.path.join(ROOT, "bridge_ms.lua"), encoding="utf-8") as f:
+        L.execute(f.read())
+    return L
+
+
+class MissionScript(unittest.TestCase):
+    def test_syntax_all(self):
+        L = lupa.LuaRuntime()
+        chk = L.eval("function(s) local f, e = load(s) return f ~= nil, e end")
+        for rel in ("bridge_ms.lua", "Scripts/ArmaBridgeExport.lua", "Scripts/Hooks/ArmaBridge.lua", "ArmaBridge_OpsGraphics.lua"):
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+                ok, err = chk(f.read())
+            self.assertTrue(ok, f"{rel}: {err}")
+
+    def test_weapon_lifecycle(self):
+        L = lua()
+        self.assertEqual(L.eval("ArmaBridge.mode"), "hook")
+        L.execute("""
+          wexist = true
+          wpt = { x = 1000, y = 2500, z = 2000 }
+          w = { id_ = 77, getPoint = function() return wpt end, getVelocity = function() return { x = 10, y = -50, z = 150 } end,
+                isExist = function() return wexist end, getTypeName = function() return "GBU_12" end,
+                getDesc = function() return { category = Weapon.Category.BOMB } end }
+          handler:onEvent({ id = world.event.S_EVENT_SHOT, initiator = jet, weapon = w })
+          now = 101; ArmaBridge.tickWeapons(nil, now)
+          wpt = { x = 1100, y = 600, z = 2300 }
+          now = 102; ArmaBridge.tickWeapons(nil, now)
+          wexist = false
+          now = 103; ArmaBridge.tickWeapons(nil, now)
+          handler:onEvent({ id = world.event.S_EVENT_SHOOTING_START, initiator = jet, weapon_name = "GAU8_30_HE" })
+        """)
+        out = L.eval("ArmaBridge.drain()").split("\n")
+        msgs = [json.loads(s) for s in out]
+        self.assertEqual([m["t"] for m in msgs], ["wshot", "wpos", "wpos", "wimp", "gun"])
+        self.assertEqual(msgs[0]["type"], "GBU_12")
+        self.assertEqual(msgs[0]["cat"], "bomb")
+        self.assertEqual(msgs[1]["vel"], [10, 150, -50])          # north, east, up
+        self.assertAlmostEqual(msgs[3]["lat"], 41.0 + 1100 / 111000, places=6)  # last known point
+        self.assertEqual([m["seq"] for m in msgs], [1, 2, 3, 4, 5])
+        self.assertTrue(msgs[4]["on"])
+        self.assertEqual(L.eval("ArmaBridge.drain()"), "")
+
+    def test_commands(self):
+        L = lua()
+        L.execute("""
+          ArmaBridge.cmd({ t = "laser", id = "SABER 11", lat = 41.01, lon = 44.02, code = 1688 })
+          ArmaBridge.cmd({ t = "laser", id = "SABER 11", lat = 41.02, lon = 44.02, code = 1688 })
+          ArmaBridge.cmd({ t = "laseroff", id = "SABER 11" })
+          ArmaBridge.cmd({ t = "ir", lat = 41.0, lon = 44.0 })
+          ArmaBridge.cmd({ t = "smoke", lat = 41.0, lon = 44.0, color = "red" })
+          ArmaBridge.cmd({ t = "notice", text = "BINGO" })
+          ArmaBridge.cmd({ t = "hit", dmg = 0.5 })
+          ArmaBridge.cmd({ t = "unit", id = 5, side = "red", kind = "tank", lat = 41.0, lon = 44.0, hdg = 90 })
+          ArmaBridge.cmd({ t = "unit", id = 5, side = "red", kind = "tank", lat = 41.0001, lon = 44.0, hdg = 90 })
+          ArmaBridge.cmd({ t = "bogus" })
+        """)
+        self.assertEqual(L.eval("#spots"), 2)                    # one laser (moved, not recreated) + one IR
+        self.assertFalse(L.eval("spots[1].alive"))              # laseroff destroyed it
+        self.assertAlmostEqual(L.eval("spots[1].p.x"), 0.02 * 111000, places=3)
+        self.assertEqual(L.eval("spots[1].code"), 1688)
+        self.assertEqual(L.eval("smoked"), 1)
+        self.assertEqual(L.eval("texts[1]"), "ARMA: BINGO")
+        self.assertEqual(L.eval("boom"), 20)
+        self.assertEqual(L.eval("#added"), 1)                   # small move: no respawn
+        self.assertEqual(L.eval("added[1].units[1].type"), "T-72B")
+
+    def test_decoder(self):
+        L = lua()
+        m = L.eval("""ArmaBridge.decode('{"t":"laser","id":"A \\\\"B\\\\"","lat":41.5,"lon":-44.25e0,"code":1688,"on":true,"v":[1,2,3],"o":{}}')""")
+        self.assertEqual(m["t"], "laser")
+        self.assertEqual(m["id"], 'A "B"')
+        self.assertEqual(m["lon"], -44.25)
+        self.assertEqual(m["code"], 1688)
+        self.assertEqual(list(m["v"].values()), [1, 2, 3])
+
+    def test_export_jet_json(self):
+        L = lupa.LuaRuntime(unpack_returned_tuples=True)
+        L.execute(r"""
+          sent = {}
+          lfs = { currentdir = function() return "C:/DCS/" end, writedir = function() return "C:/SG/" end }
+          package.preload.socket = function() return { udp = function() return {
+              settimeout = function() end, sendto = function(self, s) sent[#sent+1] = s end, close = function() end } end } end
+          t = 10
+          LoGetModelTime = function() return t end
+          LoGetSelfData = function() return { Name = "A-10C_2", LatLongAlt = { Lat = 41.98, Long = 44.11, Alt = 1500 }, Heading = 1.5, Pitch = -0.1, Bank = 0.2 } end
+          LoGetVectorVelocity = function() return { x = 5, y = -2, z = 150 } end
+          LoGetMechInfo = function() return { gear = { value = 0 }, flaps = { value = 0.5 } } end
+          LoGetAltitudeAboveGroundLevel = function() return 900 end
+          LoGetPilotName = function() return "Buddy" end
+          prev_called = 0
+          LuaExportAfterNextFrame = function() prev_called = prev_called + 1 end
+        """)
+        with open(os.path.join(ROOT, "Scripts", "ArmaBridgeExport.lua"), encoding="utf-8") as f:
+            L.execute(f.read())
+        L.execute("LuaExportStart(); LuaExportAfterNextFrame(); t = 10.01; LuaExportAfterNextFrame(); t = 10.04; LuaExportAfterNextFrame()")
+        msgs = [json.loads(L.eval(f"sent[{i}]")) for i in range(1, L.eval("#sent") + 1)]
+        self.assertEqual([m["t"] for m in msgs], ["hello", "jet", "jet"])   # 10.01 skipped (30 Hz)
+        j = msgs[1]
+        self.assertEqual(j["vel"], [5, 150, -2])
+        self.assertAlmostEqual(j["hdg"], 1.5)
+        self.assertEqual(j["flaps"], 0.5)
+        self.assertEqual(L.eval("prev_called"), 3)     # chained the previous export function
+
+
+if __name__ == "__main__":
+    unittest.main()

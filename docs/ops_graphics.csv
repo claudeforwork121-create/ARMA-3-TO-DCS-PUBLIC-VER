@@ -1,0 +1,22 @@
+name,kind,mgrs,ddm,lat,lon,keypad,arma_x,arma_y,in_arma,note
+MAPLE,CP,38T MM 26600 68400,N42 09.858 E044 06.686,42.164295,44.111429,outside,8000.0,28000.0,False,"Contact point / holding, 20 km 000° T from box centre. DCS only (outside the Arma terrain)"
+BIRCH,CP,38T MM 46600 48400,N41 59.148 E044 21.321,41.985795,44.355354,outside,28000.0,8000.0,False,"Contact point / holding, 20 km 090° T from box centre. DCS only (outside the Arma terrain)"
+CEDAR,CP,38T MM 26600 28400,N41 48.244 E044 06.985,41.80407,44.116424,outside,8000.0,-12000.0,False,"Contact point / holding, 20 km 180° T from box centre. DCS only (outside the Arma terrain)"
+ASPEN,CP,38T MM 06600 48400,N41 58.924 E043 52.353,41.982068,43.872545,outside,-12000.0,8000.0,False,"Contact point / holding, 20 km 270° T from box centre. DCS only (outside the Arma terrain)"
+ANVIL,IP,38T MM 26600 61400,N42 06.075 E044 06.739,42.101257,44.11231,outside,8000.0,21000.0,False,"Initial point, 13 km 000° T from box centre. DCS only"
+BOLT,IP,38T MM 35792 57592,N42 04.066 E044 13.433,42.067773,44.223889,outside,17192.4,17192.4,False,"Initial point, 13 km 045° T from box centre. DCS only"
+CHISEL,IP,38T MM 39600 48400,N41 59.117 E044 16.251,41.985289,44.270857,outside,21000.0,8000.0,False,"Initial point, 13 km 090° T from box centre. DCS only"
+DRILL,IP,38T MM 35792 39207,N41 54.132 E044 13.554,41.902202,44.225898,outside,17192.4,-1192.4,False,"Initial point, 13 km 135° T from box centre. DCS only"
+FORGE,IP,38T MM 26600 35400,N41 52.027 E044 06.933,41.867111,44.115557,outside,8000.0,-5000.0,False,"Initial point, 13 km 180° T from box centre. DCS only"
+GAUGE,IP,38T MM 17407 39207,N41 54.030 E044 00.256,41.900494,44.004275,outside,-1192.4,-1192.4,False,"Initial point, 13 km 225° T from box centre. DCS only"
+LATHE,IP,38T MM 13600 48400,N41 58.972 E043 57.422,41.982867,43.95703,outside,-5000.0,8000.0,False,"Initial point, 13 km 270° T from box centre. DCS only"
+RIVET,IP,38T MM 17407 57592,N42 03.963 E044 00.102,42.066055,44.001692,outside,-1192.4,17192.4,False,"Initial point, 13 km 315° T from box centre. DCS only"
+TRP 01,TRP,38T MM 22600 52400,N42 01.189 E044 03.908,42.019824,44.06513,B4-7,4000.0,12000.0,True,Kill-box corner. Survey in game and add a terrain description
+TRP 02,TRP,38T MM 26600 52400,N42 01.212 E044 06.806,42.020208,44.113438,C4-7,8000.0,12000.0,True,Kill-box corner. Survey in game and add a terrain description
+TRP 03,TRP,38T MM 30600 52400,N42 01.234 E044 09.705,42.020571,44.161747,D4-7,12000.0,12000.0,True,Kill-box corner. Survey in game and add a terrain description
+TRP 04,TRP,38T MM 22600 48400,N41 59.028 E044 03.939,41.983802,44.065658,B3-7,4000.0,8000.0,True,Kill-box corner. Survey in game and add a terrain description
+TRP 05,TRP,38T MM 26600 48400,N41 59.051 E044 06.836,41.984185,44.113938,C3-7,8000.0,8000.0,True,Kill-box corner; also the default ECHO point for keyhole holding. Survey in game and add a terrain description
+TRP 06,TRP,38T MM 30600 48400,N41 59.073 E044 09.733,41.984548,44.16222,D3-7,12000.0,8000.0,True,Kill-box corner. Survey in game and add a terrain description
+TRP 07,TRP,38T MM 22600 44400,N41 56.867 E044 03.971,41.94778,44.066184,B2-7,4000.0,4000.0,True,Kill-box corner. Survey in game and add a terrain description
+TRP 08,TRP,38T MM 26600 44400,N41 56.890 E044 06.866,41.948163,44.114437,C2-7,8000.0,4000.0,True,Kill-box corner. Survey in game and add a terrain description
+TRP 09,TRP,38T MM 30600 44400,N41 56.911 E044 09.762,41.948525,44.162692,D2-7,12000.0,4000.0,True,Kill-box corner. Survey in game and add a terrain description

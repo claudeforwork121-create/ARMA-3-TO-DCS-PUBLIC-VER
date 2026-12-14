@@ -1,0 +1,7 @@
+target/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+config/red_distances.json
+phase1_replay_result.txt

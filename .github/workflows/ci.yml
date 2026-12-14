@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python-lua:
+    name: Python and Lua tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test-only packages
+        run: pip install lupa pyproj
+      - name: Python tools
+        working-directory: tools
+        run: python -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse -v
+      - name: DCS Lua against the stubbed DCS API
+        working-directory: dcs/tests
+        run: python -m unittest test_lua -v
+
+  rust:
+    name: Rust tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            core
+            extension
+            phase0/extension
+      - name: core
+        working-directory: core
+        run: cargo test
+      - name: extension (Phase 1)
+        working-directory: extension
+        run: cargo test
+      - name: extension (Phase 0 spike)
+        working-directory: phase0/extension
+        run: cargo build
+
+  windows-dll:
+    name: Build Windows bridge_x64.dll
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            extension
+            phase0/extension
+      - name: Check pc_setup.ps1 parses
+        shell: pwsh
+        run: |
+          $err = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/tools/pc_setup.ps1", [ref]$null, [ref]$err) | Out-Null
+          if ($err) { $err | ForEach-Object { Write-Error $_.ToString() }; exit 1 }
+          Get-Help ./tools/pc_setup.ps1 | Out-Null
+      - name: Test on Windows
+        working-directory: extension
+        run: cargo test
+      - name: Build Phase 1 and Phase 0 DLLs
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path extension/Cargo.toml
+          cargo build --release --manifest-path phase0/extension/Cargo.toml
+          New-Item -ItemType Directory -Force out/phase1/@bridge, out/phase0/@bridge | Out-Null
+          Copy-Item extension/target/release/bridge.dll out/phase1/@bridge/bridge_x64.dll
+          Copy-Item phase0/extension/target/release/bridge.dll out/phase0/@bridge/bridge_x64.dll
+          "Built from $env:GITHUB_SHA on $(Get-Date -Format o)" | Set-Content out/BUILD.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bridge-dll-windows
+          path: out/
+          retention-days: 90

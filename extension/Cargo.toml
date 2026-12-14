@@ -1,0 +1,18 @@
+[package]
+name = "bridge"
+version = "0.1.0"
+edition = "2021"
+description = "DCS <-> Arma 3 bridge extension (Phase 1): UDP both ways, transform, weapon map"
+
+[lib]
+name = "bridge"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+arma-rs = "1"
+serde_json = "1"
+bridge_core = { path = "../core" }
+
+[profile.release]
+lto = true
+codegen-units = 1

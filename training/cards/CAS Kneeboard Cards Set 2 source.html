@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CAS Kneeboard Cards - Set 2</title>
+<style>
+@page { size: 5.5in 8.5in; margin: 0.28in 0.3in; }
+* { box-sizing: border-box; }
+body { font-family: "DejaVu Sans Condensed", "DejaVu Sans", Arial, sans-serif; font-size: 8.6pt; line-height: 1.22; color: #111; margin: 0; }
+.card { page-break-after: always; height: 7.92in; display: flex; flex-direction: column; }
+.card:last-child { page-break-after: auto; }
+.hdr { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2.2pt solid #111; padding-bottom: 2pt; margin-bottom: 5pt; }
+.hdr h1 { font-size: 13pt; margin: 0; letter-spacing: 0.3pt; }
+.hdr .tag { font-size: 7.4pt; font-weight: bold; color: #fff; background: #111; padding: 1pt 4pt; }
+h2 { font-size: 9.2pt; margin: 6pt 0 2pt; padding: 1pt 3pt; background: #e4e4e4; border-left: 3pt solid #111; }
+table { width: 100%; border-collapse: collapse; margin: 1pt 0 3pt; }
+td, th { border: 0.6pt solid #777; padding: 1.4pt 3pt; vertical-align: top; text-align: left; }
+th { background: #f0f0f0; font-size: 7.8pt; }
+.num { width: 16pt; text-align: center; font-weight: bold; }
+.fill { border-bottom: 0.6pt solid #444; height: 13pt; }
+.rb { font-weight: bold; }
+.rb::after { content: " \25C0RB"; font-size: 6.4pt; color: #a00; font-weight: bold; }
+ul { margin: 1pt 0 3pt; padding-left: 11pt; }
+ul.check { list-style: none; padding-left: 2pt; }
+li { margin: 0.6pt 0; }
+.warn { border: 1.2pt solid #a00; padding: 2.5pt 4pt; margin: 4pt 0; font-size: 8.2pt; }
+.warn b { color: #a00; }
+.small { font-size: 7.2pt; color: #333; }
+.foot { margin-top: auto; border-top: 0.6pt solid #888; padding-top: 2pt; font-size: 6.6pt; color: #444; display: flex; justify-content: space-between; }
+.two { display: flex; gap: 6pt; } .two > div { flex: 1; }
+.big { font-size: 10pt; font-weight: bold; }
+.mono { font-family: "DejaVu Sans Mono", monospace; }
+</style>
+</head>
+<body>
+<!-- 9 -->
+<section class="card">
+  <div class="hdr"><h1>SOLO CONTROL CYCLE</h1><span class="tag">CARD 9 · JTAC</span></div>
+  <p class="small">One person, one A-10, no TACP. ⚠ = security scan first (30 s: anything moving toward you?).</p>
+  <table>
+    <tr><th class="num">#</th><th>Step</th><th style="width:22%">Time</th></tr>
+    <tr><td class="num">0</td><td>⚠ <b>Security scan</b></td><td>30 s</td></tr>
+    <tr><td class="num">1</td><td><b>Check-in</b> from pilot (Card 1)</td><td>—</td></tr>
+    <tr><td class="num">2</td><td><b>TEFACHR</b> from your pre-written card</td><td>1 min</td></tr>
+    <tr><td class="num">3</td><td><b>Game plan</b>: Type, BOT/BOC, effect, ordnance, interval</td><td>30 s</td></tr>
+    <tr><td class="num">4</td><td>⚠ <b>9-line</b> + remarks + restrictions</td><td>1–2 min</td></tr>
+    <tr><td class="num">5</td><td class="rb">Readbacks: lines 4, 6, restrictions. <b>Check against your card</b></td><td>30 s</td></tr>
+    <tr><td class="num">6</td><td><b>Correlation</b>: talk-on, or confirm his sensor picture</td><td>1–5 min</td></tr>
+    <tr><td class="num">7</td><td>⚠ <b>Mark</b> 30–45 s before TOT (IR 20–30 s)</td><td>—</td></tr>
+    <tr><td class="num">8</td><td><b>IN</b> → his heading vs FAH → <b>your</b> position and friendlies → <b>CLEARED HOT / ABORT</b></td><td>10 s</td></tr>
+    <tr><td class="num">9</td><td><b>Assess</b>: watch impacts; "from lead's hits, north 100"</td><td>—</td></tr>
+    <tr><td class="num">10</td><td>⚠ <b>BDA</b> (SALT-R), re-attack decision, log it</td><td>1 min</td></tr>
+    <tr><td class="num">11</td><td><b>Relocate?</b> Did the attack or the laser give you away?</td><td>—</td></tr>
+  </table>
+  <h2>Workload rules</h2>
+  <ul>
+    <li><b>Never brief while moving.</b> Stop, get into cover, then talk.</li>
+    <li><b>The jet waits, you don't.</b> Under threat: "<b>HAWG, hold, JTAC busy.</b>" He stays at the holding point.</li>
+    <li><b>Write as you go.</b> Lines 4 and 6 come off your card, never your memory.</li>
+    <li><b>One attack at a time</b> unless you've practised stacking (Ladder L7).</li>
+    <li><b>Pause before CLEARED HOT.</b> Say target, friendlies, run-in to yourself.</li>
+  </ul>
+  <h2>Choosing the type of control alone</h2>
+  <table>
+    <tr><td style="width:22%"><b>Type 1</b></td><td>You see the target <b>and</b> the jet at release</td></tr>
+    <tr><td><b>Type 2</b></td><td>Target yes, jet no (high, behind a ridge, night), or bombing on coordinates</td></tr>
+    <tr><td><b>Type 3</b></td><td>Targets well away from you, no friendlies near, jet has its own picture. Frees you for security</td></tr>
+    <tr><td><b>In contact</b></td><td>Type 3 if the targets are far from you; otherwise <b>hold the jet</b></td></tr>
+  </table>
+  <div class="foot"><span>Volume 8 §4–5</span><span>Fires set · set 2 · 13 Dec 2026</span></div>
+</section>
+
+<!-- 10 -->
+<section class="card">
+  <div class="hdr"><h1>COMMS &amp; CONTINGENCIES</h1><span class="tag">CARD 10 · BOTH</span></div>
+  <h2>Nets</h2>
+  <table>
+    <tr><th>Net</th><th>Medium</th><th>Use</th></tr>
+    <tr><td><b>TAD</b></td><td>Discord <span class="mono">#tad</span>, PTT on its own key</td><td>JTAC ↔ A-10 only. Brevity only</td></tr>
+    <tr><td><b>Ground</b></td><td>TFAR short-range</td><td>You ↔ 2nd troop</td></tr>
+    <tr><td><b>Fires</b></td><td>TFAR long-range</td><td>Scripted mortars/arty, if any</td></tr>
+    <tr><td><b>Guard</b></td><td>"GUARD, GUARD" on Discord</td><td>Shot down · JTAC down · abort-everything</td></tr>
+  </table>
+  <p class="small">Discord TAD key ≠ TFAR key. Push-to-talk only. Abort code + authentication agreed before every mission: <span class="mono">______ / ______</span></p>
+  <h2>If ___ happens</h2>
+  <table>
+    <tr><td style="width:30%"><b>You're found mid-cycle</b></td><td>"HAWG, <b>ABORT</b>" if an attack is running. Cover → return fire → break contact (Card 16) → fallback OP → re-brief</td></tr>
+    <tr><td><b>Laser fails</b></td><td>"<b>LASER DOWN</b>" (DEADEYE). Abort, or switch to coordinates (Type 2) or smoke talk-on</td></tr>
+    <tr><td><b>Loss of comms</b></td><td>Pilot holds at the <b>last holding point until bingo</b>. No attacks without clearance. <b>Ever.</b> Re-establish with authentication</td></tr>
+    <tr><td><b>Jet hit / ejects</b></td><td>Pilot calls on Guard. You note the position, report it, decide if you can reach him</td></tr>
+    <tr><td><b>Wrong target hit</b></td><td>Stop all attacks. Log it. U unless he was cleared on it</td></tr>
+    <tr><td><b>Weather drops</b></td><td>Re-check Type 1. Shift to Type 2 or hold</td></tr>
+    <tr><td><b>Abort</b></td><td>"ABORT, ABORT, ABORT" ×3 on TAD; pilot acknowledges with the abort code</td></tr>
+    <tr><td><b>Real problem</b></td><td>"<b>KNOCK IT OFF</b>": everything stops</td></tr>
+  </table>
+  <h2>Danger close on yourself</h2>
+  <table>
+    <tr><td class="num">1</td><td>"<b>TROOPS IN CONTACT</b>" + your <b>exact grid</b></td></tr>
+    <tr><td class="num">2</td><td><b>Smallest effective weapon</b>: 30 mm → APKWS → Maverick (distances: your private RED card)</td></tr>
+    <tr><td class="num">3</td><td>Run-in <b>parallel</b> to you, never over your head</td></tr>
+    <tr><td class="num">4</td><td class="rb">"DANGER CLOSE, friendlies ___ m ___ of target", <b>your initials</b></td></tr>
+    <tr><td class="num">5</td><td>Best cover you've got. Head down at impact</td></tr>
+  </table>
+  <div class="foot"><span>Volume 8 §1, 7, 8 · Volume 1 §1.1</span><span>Fires set · set 2 · 13 Dec 2026</span></div>
+</section>
+
+<!-- 11 -->
+<section class="card">
+  <div class="hdr"><h1>SOLO ROOM CLEARING</h1><span class="tag">CARD 11 · GROUND</span></div>
+  <div class="warn"><b>First choice: don't go in.</b> Observe, use the jet, go around. One man clearing rooms is the most dangerous thing you can do.</div>
+  <h2>The ten steps</h2>
+  <table>
+    <tr><td class="num">1</td><td><b>Listen</b> at the door a few seconds</td></tr>
+    <tr><td class="num">2</td><td><b>Reload</b> if the mag isn't nearly full</td></tr>
+    <tr><td class="num">3</td><td><b>Pie the doorway</b> from well back, arcing <b>across</b> it, not toward it</td></tr>
+    <tr><td class="num">4</td><td><b>Switch sides</b> fast if needed; pie from the other side</td></tr>
+    <tr><td class="num">5</td><td>Everything clear <b>except the hard corners</b></td></tr>
+    <tr><td class="num">6</td><td><b>Commit</b>: through the door, turn to the <b>nearest hard corner</b>, then the other</td></tr>
+    <tr><td class="num">7</td><td><b>Out of the doorway</b> to a wall, back to a cleared corner, <b>only if it still has a way out</b></td></tr>
+    <tr><td class="num">8</td><td><b>Scan again</b>: behind furniture, closets</td></tr>
+    <tr><td class="num">9</td><td><b>Other doors</b> = your next threats</td></tr>
+    <tr><td class="num">10</td><td><b>Mark the room</b>. Close its door behind you (rear security)</td></tr>
+  </table>
+  <div class="two">
+    <div>
+      <h2>Room types</h2>
+      <ul>
+        <li><b>Corner-fed</b>: door at a wall's end. One hard corner</li>
+        <li><b>Center-fed</b>: door mid-wall. Two hard corners; pie both sides first</li>
+        <li><b>L-shaped</b>: pie the inside corner like a street</li>
+        <li><b>Two doors</b>: cover the other door first</li>
+        <li><b>Closet</b>: clear it now; never turn your back on it</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Refuse the room if</h2>
+      <ul>
+        <li>Fire comes out of the door (denied entry)</li>
+        <li>Big room full of cover you can't see</li>
+        <li>Several voices</li>
+        <li>You're bleeding or low on ammo</li>
+      </ul>
+      <p class="small">Then: grenade from outside, go around, or CAS.</p>
+    </div>
+  </div>
+  <h2>Words</h2>
+  <table>
+    <tr><td style="width:28%"><b>Fatal funnel</b></td><td>The doorway and just inside it. Don't stop there (kill house: &gt; 1.5 s = −10)</td></tr>
+    <tr><td><b>GLASS</b></td><td>See-through glass visible the moment the door opens. Call it, get out of its line of sight</td></tr>
+    <tr><td><b>Dead man's corner</b></td><td>Full wall, only exit runs into more contact. Never stop there</td></tr>
+    <tr><td><b>PID</b></td><td>Person + weapon + hostile act = target. <b>Hands first.</b> Civilian hit = U</td></tr>
+  </table>
+  <div class="foot"><span>Volume 9 §2, 9, 10, 15, 22</span><span>Fires set · set 2 · 13 Dec 2026</span></div>
+</section>
+
+<!-- 12 -->
+<section class="card">
+  <div class="hdr"><h1>HALLS, STAIRS, GRENADES</h1><span class="tag">CARD 12 · GROUND</span></div>
+  <h2>Hallways (solo)</h2>
+  <ul>
+    <li>Along <b>one wall</b>, slightly off it. Never the middle.</li>
+    <li>Look into every door you pass. <b>Close cleared rooms' doors.</b> Look back often.</li>
+    <li><b>L-turn</b>: pie the corner from the outside of the turn.</li>
+    <li><b>T</b>: along one wall, pie the <b>far</b> side first, step across, pie the near side. <b>Never stand in the middle of the T.</b></li>
+    <li>Team: <b>serpentine</b> (narrow, single file) · <b>rolling-T</b> (wide, two abreast, each covers the opposite side).</li>
+  </ul>
+  <h2>Stairwells</h2>
+  <div class="two">
+    <div>
+      <p><b>Up</b></p>
+      <ul>
+        <li>Outside wall; look up the gap between flights</li>
+        <li>Weapon <b>up</b> at the next landing</li>
+        <li>Pause and pie at each landing</li>
+        <li>A floor you bypass is now behind you</li>
+      </ul>
+    </div>
+    <div>
+      <p><b>Down</b></p>
+      <ul>
+        <li>Worse: your legs show before your eyes see</li>
+        <li>One step at a time at each turn</li>
+        <li>Grenades roll down stairs, both ways</li>
+        <li>Solo: use another way up if there is one</li>
+      </ul>
+    </div>
+  </div>
+  <h2>Grenades in buildings</h2>
+  <table>
+    <tr><td style="width:18%"><b>Frag</b></td><td>Only confirmed enemy, no civilians. <b>Thin walls don't stop fragments.</b> Throw from close; get back behind the wall</td></tr>
+    <tr><td><b>Stun</b></td><td>Default for solo entry (ACE M84). Go in right after the bang</td></tr>
+    <tr><td><b>Smoke</b></td><td>Never inside the room you're entering. Outside, to cross a street</td></tr>
+  </table>
+  <p class="small">Call "<b>FRAG OUT</b>" / "<b>BANG OUT</b>". A grenade off the door frame lands at your feet.</p>
+  <h2>Two-man calls</h2>
+  <p class="small">Stack left/right · Split · Ready · Go · Left/right · <b>Clear</b> · Contact [where] · <b>Room clear</b> · Moving/Move · Covered · Reloading/Up · Door · <b>Coming out</b> · Stack set · Opening · <b>Glass</b> · <b>Last man</b></p>
+  <h2>Night CQB</h2>
+  <p class="small">NVGs narrow your view. IR laser to aim. White light in bursts at entry only. Never in a doorway with light behind you.</p>
+  <div class="foot"><span>Volume 9 §11, 12, 14, 16, 20</span><span>Fires set · set 2 · 13 Dec 2026</span></div>
+</section>
+
+<!-- 13 -->
+<section class="card">
+  <div class="hdr"><h1>NIGHT &amp; IR</h1><span class="tag">CARD 13 · BOTH</span></div>
+  <div class="warn"><b>Never IR alone.</b> Always a coordinate or talk-on as well. The beam points back at you, and anyone with NVGs can see it.</div>
+  <h2>SPARKLE sequence</h2>
+  <table>
+    <tr><td class="num">1</td><td>Line 7: "<b>IR pointer</b>" + coordinate or TRP talk-on</td></tr>
+    <tr><td class="num">2</td><td class="rb">LTL in remarks, °mag</td></tr>
+    <tr><td class="num">3</td><td>IR on <b>20–30 s before TOT</b></td></tr>
+    <tr><td class="num">4</td><td>"<b>SPARKLE</b>" → pilot "<b>CONTACT SPARKLE</b>". Say <b>which end</b>: "target is the north end"</td></tr>
+    <tr><td class="num">5</td><td>Not found: "<b>SNAKE</b>" → found: "<b>STEADY</b>"</td></tr>
+    <tr><td class="num">6</td><td>Pilot confirms target vs the coordinate</td></tr>
+    <tr><td class="num">7</td><td>IN → geometry → <b>CLEARED HOT</b></td></tr>
+    <tr><td class="num">8</td><td>Beam on until impact, then "<b>STOP</b>"</td></tr>
+  </table>
+  <h2>IR brevity</h2>
+  <table>
+    <tr><td style="width:24%"><b>SPARKLE</b></td><td>Mark target with IR pointer</td><td style="width:20%"><b>PULSE</b></td><td>Flash the beam</td></tr>
+    <tr><td><b>SNAKE</b></td><td>Figure-eight the beam</td><td><b>STOP</b></td><td>Beam off</td></tr>
+    <tr><td><b>STEADY</b></td><td>Hold still</td><td><b>MATCH SPARKLE</b></td><td>Overlay a 2nd mark</td></tr>
+    <tr><td><b>ROPE</b></td><td colspan="3">Circle the aircraft to show your position. <b>Can damage NVGs</b>; only if he asks</td></tr>
+  </table>
+  <h2>Rules</h2>
+  <ul>
+    <li><b>Type 2 is the default at night.</b> Type 1 only if you see the jet and target through NVGs.</li>
+    <li>Run-in <b>from your side, offset from the LTL</b>: not down the beam (a dot), not from the far side (ends at you).</li>
+    <li>LGB at night: <b>IR to correlate, laser to guide.</b> FAH outside ±10°, inside ±45° of the LTL.</li>
+    <li><b>Only you sparkle.</b> 2nd troop's pointer off. Unexpected IR near the target = stop and check.</li>
+    <li>Own strobe: <b>on request or danger close only</b>, off when he's off target.</li>
+    <li>Moon low: don't look into it, and don't make him. City lights wash NVGs: aircraft 1,500–3,000 ft AGL over town.</li>
+    <li>Re-acquire after every impact; both your NVGs bloom.</li>
+  </ul>
+  <div class="foot"><span>Volume 10 · Volume 1 §3.6 · JFIRE IR brevity</span><span>Fires set · set 2 · 13 Dec 2026</span></div>
+</section>
+
+<!-- 14 -->
+<section class="card">
+  <div class="hdr"><h1>GORI OPS GRAPHICS</h1><span class="tag">CARD 14 · BOTH</span></div>
+  <div class="two">
+    <div>
+      <h2>Kill box (4 × 4 km cells)</h2>
+      <table class="mono" style="text-align:center">
+        <tr><td></td><td>A</td><td>B</td><td>C</td><td>D</td></tr>
+        <tr><td>4</td><td>A4</td><td>B4</td><td>C4</td><td>D4</td></tr>
+        <tr><td>3</td><td>A3</td><td>B3</td><td>C3</td><td>D3</td></tr>
+        <tr><td>2</td><td>A2</td><td>B2</td><td>C2</td><td>D2</td></tr>
+        <tr><td>1</td><td>A1</td><td>B1</td><td>C1</td><td>D1</td></tr>
+      </table>
+      <p class="small">Columns A–D west → east. Rows 1–4 south → north.</p>
+    </div>
+    <div>
+      <h2>Keypad (in each cell)</h2>
+      <table class="mono" style="text-align:center;width:70%">
+        <tr><td>1</td><td>2</td><td>3</td></tr>
+        <tr><td>4</td><td><b>5</b></td><td>6</td></tr>
+        <tr><td>7</td><td>8</td><td>9</td></tr>
+      </table>
+      <p class="small">1 = NW · 3 = NE · 7 = SW · 9 = SE. "C3 keypad 7" = SW ninth of C3 (1.33 km).</p>
+    </div>
+  </div>
+  <h2>Contact points (holding), 20 km out, DCS only</h2>
+  <table class="mono">
+    <tr><td><b>MAPLE</b> N</td><td>38T MM 26600 68400</td><td>N42 09.858 E044 06.686</td></tr>
+    <tr><td><b>BIRCH</b> E</td><td>38T MM 46600 48400</td><td>N41 59.148 E044 21.321</td></tr>
+    <tr><td><b>CEDAR</b> S</td><td>38T MM 26600 28400</td><td>N41 48.244 E044 06.985</td></tr>
+    <tr><td><b>ASPEN</b> W</td><td>38T MM 06600 48400</td><td>N41 58.924 E043 52.353</td></tr>
+  </table>
+  <h2>Initial points, 13 km out</h2>
+  <table class="mono">
+    <tr><td><b>ANVIL</b> N</td><td>MM 26600 61400</td><td><b>DRILL</b> SE</td><td>MM 35792 39207</td></tr>
+    <tr><td><b>BOLT</b> NE</td><td>MM 35792 57592</td><td><b>FORGE</b> S</td><td>MM 26600 35400</td></tr>
+    <tr><td><b>CHISEL</b> E</td><td>MM 39600 48400</td><td><b>GAUGE</b> SW</td><td>MM 17407 39207</td></tr>
+    <tr><td><b>LATHE</b> W</td><td>MM 13600 48400</td><td><b>RIVET</b> NW</td><td>MM 17407 57592</td></tr>
+  </table>
+  <h2>Target reference points (all 38T MM)</h2>
+  <table class="mono">
+    <tr><td><b>01</b> 22600 52400</td><td><b>02</b> 26600 52400</td><td><b>03</b> 30600 52400</td></tr>
+    <tr><td><b>04</b> 22600 48400</td><td><b>05</b> 26600 48400 <b>ECHO</b></td><td><b>06</b> 30600 48400</td></tr>
+    <tr><td><b>07</b> 22600 44400</td><td><b>08</b> 26600 44400</td><td><b>09</b> 30600 44400</td></tr>
+  </table>
+  <p class="small">"Maintain <b>ECHO 8</b>" = stay ≥ 8 NM from TRP 05. "From <b>TRP 06</b>, 1,200 m north, the treeline running east–west." TRPs are grid corners until surveyed: write what's really there: 01 ____ 02 ____ 03 ____ 04 ____ 05 ____ 06 ____ 07 ____ 08 ____ 09 ____</p>
+  <div class="foot"><span>Gori Ops Graphics (12 Dec 2026), before calibration</span><span>Fires set · set 2 · 13 Dec 2026</span></div>
+</section>
+
+<!-- 15 -->
+<section class="card">
+  <div class="hdr"><h1>REPORTS &amp; BREVITY</h1><span class="tag">CARD 15 · BOTH</span></div>
+  <h2>Ground reports</h2>
+  <table>
+    <tr><td style="width:20%"><b>Contact</b></td><td>"Contact, [direction], [distance], [what]." The 3 D's. Send at once</td></tr>
+    <tr><td><b>SALUTE</b></td><td><b>S</b>ize · <b>A</b>ctivity · <b>L</b>ocation · <b>U</b>nit/uniform · <b>T</b>ime · <b>E</b>quipment. Often doubles as line 5 of the 9-line</td></tr>
+    <tr><td><b>SITREP</b></td><td>Your position · status · what you see · what you need. To the pilot when anything changes</td></tr>
+    <tr><td><b>LACE</b></td><td><b>L</b>iquids · <b>A</b>mmo · <b>C</b>asualties · <b>E</b>quipment. After every fight</td></tr>
+    <tr><td><b>To the pilot</b></td><td>"HAWG, [callsign] in contact, [direction] [distance], [size]."</td></tr>
+  </table>
+  <h2>Air brevity</h2>
+  <table>
+    <tr><td style="width:24%"><b>VISUAL</b></td><td>I see the friendly aircraft</td><td style="width:22%"><b>BLIND</b></td><td>I don't</td></tr>
+    <tr><td><b>TALLY</b></td><td>Target seen</td><td><b>NO JOY</b></td><td>Target not seen</td></tr>
+    <tr><td><b>CONTACT</b></td><td>I have the reference / mark</td><td><b>LOOKING</b></td><td>Not yet</td></tr>
+    <tr><td><b>LASING</b></td><td>I am lasing</td><td><b>PADLOCKED</b></td><td>Can't look away</td></tr>
+    <tr><td><b>TEN SECONDS</b></td><td>10 s to laser on</td><td><b>LASER ON</b></td><td>Start lasing</td></tr>
+    <tr><td><b>SPOT</b></td><td>Laser spot acquired</td><td><b>NEGATIVE LASER</b></td><td>No laser energy</td></tr>
+    <tr><td><b>TERMINATE</b></td><td>Stop lasing</td><td><b>DEADEYE</b></td><td>Designator down</td></tr>
+    <tr><td><b>STARE</b></td><td>Cue spot tracker to this code near this point</td><td><b>SHIFT</b></td><td>Move the laser or aim point</td></tr>
+    <tr><td><b>BUDDY LASE</b></td><td colspan="3">Guidance from someone other than the aircraft that dropped it (you lasing his bomb)</td></tr>
+    <tr><td><b>OCCUPIED</b></td><td>Target present</td><td><b>VACANT</b></td><td>Target gone</td></tr>
+    <tr><td><b>CONTINUE</b></td><td colspan="3">Keep flying the attack, <b>no release</b></td></tr>
+    <tr><td><b>CLEARED HOT</b></td><td colspan="3">Type 1/2 release clearance</td></tr>
+    <tr><td><b>CLEARED TO ENGAGE</b></td><td colspan="3">Type 3 clearance within limits</td></tr>
+    <tr><td><b>ABORT</b></td><td colspan="3">Do not release. ×3, with abort code if briefed</td></tr>
+  </table>
+  <h2>Corrections and BDA</h2>
+  <ul>
+    <li>"<b>From lead's hits, north 100.</b>" Cardinal direction + meters from the last impact. Every re-attack cleared separately.</li>
+    <li><b>SALT-R</b>: Size · Activity · Location · Time · Remarks; then successful / unsuccessful / unknown and a re-attack call.</li>
+  </ul>
+  <div class="foot"><span>Volume 7 §7 · Volume 2 §7 brevity · JFIRE</span><span>Fires set · set 2 · 13 Dec 2026</span></div>
+</section>
+
+<!-- 16 -->
+<section class="card">
+  <div class="hdr"><h1>SOLO BATTLE DRILLS</h1><span class="tag">CARD 16 · GROUND</span></div>
+  <h2>React to contact</h2>
+  <table>
+    <tr><td class="num">1</td><td><b>Cover</b> at once (prone if nothing else)</td></tr>
+    <tr><td class="num">2</td><td><b>Return fire</b>: enough to make them duck, not to win</td></tr>
+    <tr><td class="num">3</td><td><b>Locate</b>: how many, where, what. 3 D's</td></tr>
+    <tr><td class="num">4</td><td><b>Decide</b> in seconds: break contact · CAS (jet on station and you can mark) · hold (only if few and you have cover)</td></tr>
+    <tr><td class="num">5</td><td><b>Tell the pilot</b> (Card 15)</td></tr>
+  </table>
+  <h2>Break contact</h2>
+  <table>
+    <tr><td class="num">1</td><td><b>Smoke</b> between you and them</td></tr>
+    <tr><td class="num">2</td><td><b>Burst</b>, then <b>rush</b> to cover behind you, out of their line of sight</td></tr>
+    <tr><td class="num">3</td><td>Repeat until out of sight, then <b>keep moving</b> a few hundred meters</td></tr>
+    <tr><td class="num">4</td><td><b>Fallback OP</b>. Check for wounds</td></tr>
+    <tr><td class="num">5</td><td>Tell the pilot where you are now. Your old spot may be a target</td></tr>
+  </table>
+  <div class="two">
+    <div>
+      <h2>Near ambush (≤ 35 m)</h2>
+      <p class="small">No thinking time. Grenade (frag or smoke), fire, move <b>out of the kill zone, sideways and away</b>, not back down the road they're covering. Far ambush: cover, then break contact.</p>
+      <h2>Indirect fire</h2>
+      <p class="small">Down, then <b>out of the impact area</b>, sideways to the gun–target line. Note direction and spacing for your report.</p>
+    </div>
+    <div>
+      <h2>The rush</h2>
+      <p class="small">"<b>I'm up, he sees me, I'm down</b>" (&lt; 5 s). Pick the next spot first. Drop, <b>roll or crawl sideways</b>, then come up firing.</p>
+      <h2>Red air attack</h2>
+      <p class="small">Ditch or cover, away from vehicles and obvious buildings. Don't shoot a rifle at a jet. Tell your pilot: red helos threaten him too.</p>
+    </div>
+  </div>
+  <h2>Self-aid (ACE)</h2>
+  <table>
+    <tr><td class="num">1</td><td><b>Out of fire first</b></td><td class="num">3</td><td>Morphine / fluids</td></tr>
+    <tr><td class="num">2</td><td><b>Stop bleeding</b>: tourniquet limbs, bandage the rest</td><td class="num">4</td><td>Splint, then <b>LACE</b></td></tr>
+  </table>
+  <p class="small"><b>Always know:</b> next covered spot · escape route from the OP · own grid to 8 digits.</p>
+  <div class="foot"><span>Volume 7 §1, 3, 6, 9 · Ranger Handbook drills</span><span>Fires set · set 2 · 13 Dec 2026</span></div>
+</section>
+
+</body>
+</html>

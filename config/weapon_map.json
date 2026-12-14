@@ -1,0 +1,44 @@
+{
+  "_note": "DCS type name -> Arma ammo class (design doc section 8, Volume 4). Keys: case-insensitive, '-' ' ' '.' = '_', trailing * = prefix. DCS names come from Phase 0 Test 2; Arma classes from the Volume 4 dump script. TBD = use the fallback and log a warning.",
+  "fallback": "Bo_Mk82",
+  "map": {
+    "GBU_12": {
+      "arma": "Bo_GBU12_LGB"
+    },
+    "MK_82*": {
+      "arma": "Bo_Mk82"
+    },
+    "GBU_38": {
+      "arma": "TBD"
+    },
+    "GBU_54*": {
+      "arma": "TBD"
+    },
+    "GBU_31*": {
+      "arma": "TBD"
+    },
+    "MK_84*": {
+      "arma": "TBD"
+    },
+    "AGM_65*": {
+      "arma": "TBD"
+    },
+    "APKWS*": {
+      "arma": "TBD"
+    },
+    "HYDRA_70*": {
+      "arma": "TBD"
+    },
+    "CBU_97*": {
+      "arma": "TBD"
+    },
+    "CBU_87*": {
+      "arma": "TBD"
+    },
+    "GAU8*": {
+      "arma": "TBD",
+      "mode": "gun"
+    }
+  },
+  "_note_red": "Danger-close distances are kept out of the public repo. Add red_m per entry in your private copy if you want them logged."
+}

@@ -1,0 +1,99 @@
+# Training Sources Review
+
+*Volume 12 of the Arma 3 fires set. Written 13 Dec 2026. Which outside sources are worth adding to the set, which ones I checked, and what changed because of them. The Advanced Tactics video (Volume 9 §22) was the first of these; this is the second batch.*
+
+---
+
+## 1. How sources are ranked
+
+| Tier | What | How it's used |
+|---|---|---|
+| **1** | Official doctrine marked "approved for public release" (ATP, TC, MCRP, JP) | Can change a procedure in the volumes |
+| **2** | Official training-support publications (training circulars about running ranges and facilities) | Shapes how you train, not what you do in a fight |
+| **3** | Instructor videos and books by former service members | Checked line by line against tier 1. Agreements are noted; differences are kept only when labelled as a variation |
+| **4** | Game forums, wikis, mod docs | Only for how Arma, ACE or DCS behave, never for real tactics |
+
+Everything below is tier 1 or 2 and public. Nothing here is distribution-limited, so unlike JFIRE and the A-10 manuals, this volume is fine to share with your buddy.
+
+---
+
+## 2. What I read and what changed
+
+### 2.1 TC 90-1, *Training for Urban Operations* (2002) — tier 2, **read (Chapter 3)**
+
+The Army's guide to running urban training facilities. Chapter 3 is about the shoot house: an eight-room, single-level building with a catwalk and video capture for after-action reviews. A crane swaps doorways and panels for solid walls so the unit can change the scenario. It isn't built for live frag grenades or anything heavier than small arms.
+
+Its training approach:
+- **Crawl, walk, run**, with harder conditions added as skill improves: limited visibility, then live fire.
+- **Crawl** = one room, controlled pairs, **target discrimination**. **Walk** = several rooms, force-on-force, **with noncombatants**. **Run** = several rooms, a hallway and breaches.
+- **Train individuals before collectives**, and start with the less difficult tasks.
+- After each run, an **AAR** with the video.
+- It sets **no hit counts, time limits or pass/fail numbers** of its own. It points to the unit's mission training plans for those.
+
+**What this changed:**
+- The randomized kill house already does most of this: the layout changes every run, civilians appear from difficulty 1, and the debrief is a picture of your path. That's a check that the design was on the right track, not a change.
+- **New: a crawl-walk-run routine for the kill house** (§3 below and the kill house README).
+- **No change to the point values.** TC 90-1 doesn't give any, so CQB-18's house values stay as they are, and they're still labelled house rules.
+
+### 2.2 TC 3-21.76, *Ranger Handbook* — tier 1, **edition check only**
+
+Volumes 7 and 9 quote the battle drills through the Ranger Handbook. The public 2017 edition has close quarters combat and breaching in Chapter 14. **A new edition dated 19 September 2025 replaces it.** I couldn't open the 2025 copy tonight.
+
+**To do:** get the 2025 PDF from the Army Publishing Directorate and check Chapter 14 (urban, CQB, breaching) and the react-to-contact and break-contact drills against Volumes 7 and 9. Until then, those volumes cite the 2017 edition.
+
+### 2.3 ATP 3-06 / MCTP 12-10B, *Urban Operations* (July 2022) — tier 1, **identified, not read**
+
+The joint Army and Marine urban doctrine, public. It's written for commanders and staffs, so it says more about planning a town fight than about one man clearing a room. **Worth reading for Volume 9 §18 (calling CAS in town) and Ladder J8**, not for the CQB drills.
+
+### 2.4 ATP 3-06.1 / AFTTP 3-2.29, *Aviation Urban Operations* (Feb 2022) — tier 1, **identified, couldn't read tonight**
+
+The multi-service book on aircraft over cities, public release. It's the best single source for the urban CAS level (J8) and for the pilot's side of a town talk-on. The fetch failed tonight. **Next on the list.**
+
+### 2.5 MCRP 12-10B.1, *Military Operations on Urbanized Terrain* (2016, change 1 in 2018) — tier 1, **identified, not read**
+
+The Marine MOUT manual, the successor to MCWP 3-35.3. It's probably the "Marine manual" Volume 9 refers to for stairwells and hallways. **Read it to confirm Volume 9 §11–12** (hallway formations, stairwell technique).
+
+### 2.6 TC 3-20.40, *Training and Qualification — Individual Weapons* (2019) — tier 1, **identified, not read**
+
+The Army's rifle and pistol training manual. Its zeroing, grouping and qualification courses would turn Volume 7 §5 (shooting fundamentals) into drills with real standards. Lower priority: Arma's shooting model is the limit there, not the doctrine.
+
+---
+
+## 3. Kill house routine (from TC 90-1's crawl, walk, run)
+
+The kill house can pick your difficulty by itself (`--difficulty auto`). This routine sits on top of that, the way TC 90-1 builds up a unit:
+
+| Phase | Kill house setting | Rules for you | Move on when |
+|---|---|---|---|
+| **Crawl** | Difficulty 0–1. **Open `floorplan.svg` first** | Walk, don't run. Say every action aloud ("pie left", "hard corner", "clear"). Pause the game to think whenever you want | 3 Q in a row at difficulty 1 |
+| **Walk** | Difficulty 2–3. **No floor plan** | Normal speed. Civilians in play: positive ID every time. Call GLASS out loud as well as on the key | 3 Q in a row at difficulty 3 |
+| **Run** | `--difficulty auto --focus auto`, no floor plan | Full speed. Then add the harder conditions one at a time: **night with NVGs**, then **wounded at start** (give yourself an ACE wound before you go in), then **low ammo** (two magazines) | You hold Q at difficulty 4+ under each condition |
+
+**After every run (the AAR):**
+1. Open `debrief.svg` before anything else. Find every orange (doorway) and blue (glass) mark and say what you were doing there.
+2. Watch your recording of the worst room.
+3. Write down one "keep doing" and one "fix". Run the next house with only the fix in mind.
+4. Once a week, `killhouse_score.py --trend` to see which skill is lagging.
+
+TC 90-1 trains individuals before collectives. For you that means **solo runs first, then two-man runs** with your second troop (CQB-13, CQB-17) only once you're in the walk phase.
+
+---
+
+## 4. Adding a source
+
+When you find a video, book or manual you want in the set:
+1. **Video:** paste the transcript (on YouTube, *Show transcript* under the description). A summary from a transcript site works but loses detail, as with the Advanced Tactics video.
+2. **PDF:** attach it, or give me the link.
+3. I check each point against the tier 1 sources and mark it **matches doctrine**, **reasonable variation** or **doctrine says don't**. Only the first two go into the volumes, with the source named.
+4. New drills go into the graded programs; new terms go into the drills app.
+
+---
+
+## 5. Sources
+
+- US Army, TC 90-1 *Training for Urban Operations* (2002), approved for public release: https://apps.dtic.mil/sti/pdfs/ADA551168.pdf
+- US Army, TC 3-21.76 *Ranger Handbook* (April 2017), approved for public release: https://irp.fas.org/doddir/army/tc3-21-76.pdf. The September 2025 edition is listed by booksellers and reported in the press; get it from the Army Publishing Directorate.
+- US Army / USMC, ATP 3-06 / MCTP 12-10B *Urban Operations* (July 2022), approved for public release: https://irp.fas.org/doddir/army/atp3_06.pdf
+- ALSA, ATP 3-06.1 / MCRP 3-20.4 / NTTP 3-01.04 / AFTTP 3-2.29 *Aviation Urban Operations* (Feb 2022), approved for public release: https://www.alsa.mil/mttps/auo/
+- USMC, MCRP 12-10B.1 *Military Operations on Urbanized Terrain* (2016, change 1 2018), Distribution A: https://www.marines.mil/News/Publications/MCPEL/Electronic-Library-Display/Article/900535/mcrp-12-10b1/
+- US Army, TC 3-20.40 *Training and Qualification — Individual Weapons* (July 2019), on the Army Publishing Directorate site.

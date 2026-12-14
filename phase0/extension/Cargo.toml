@@ -1,0 +1,17 @@
+[package]
+name = "bridge"
+version = "0.0.1"
+edition = "2021"
+description = "DCS <-> Arma 3 bridge extension (Phase 0 spike)"
+
+[lib]
+name = "bridge"
+crate-type = ["cdylib"]
+
+[dependencies]
+arma-rs = "1"
+serde_json = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1

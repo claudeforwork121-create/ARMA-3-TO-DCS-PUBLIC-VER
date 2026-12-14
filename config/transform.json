@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "utm_zone": 38,
+  "hemisphere": "N",
+  "origin_e": 418600,
+  "origin_n": 4640400,
+  "model": "identity",
+  "affine": [
+    [
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ]
+  ],
+  "fit": {},
+  "notes": "box 16000 m centred on 41.985, 44.115; not yet calibrated"
+}
