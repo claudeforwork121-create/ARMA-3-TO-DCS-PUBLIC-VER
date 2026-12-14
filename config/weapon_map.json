@@ -1,44 +1,19 @@
 {
-  "_note": "DCS type name -> Arma ammo class (design doc section 8, Volume 4). Keys: case-insensitive, '-' ' ' '.' = '_', trailing * = prefix. DCS names come from Phase 0 Test 2; Arma classes from the Volume 4 dump script. TBD = use the fallback and log a warning.",
+  "_note": "DCS type name -> Arma ammo class (design doc section 8, Volume 4). Keys: case-insensitive, '-' ' ' '.' = '_', trailing * = prefix. 'arma' may list candidates split by '|': in game the first that exists wins, and a magazine name stands in for its ammo. Order: RHS USAF first, vanilla Jets/A-164 stand-in second. Confirmed names only; TBD = fallback + AMMO_MISSING log. Fill the rest from the Volume 4 dump script once the PC is back.",
   "fallback": "Bo_Mk82",
+  "_note_red": "Danger-close distances are kept out of the public repo. Add red_m per entry in your private copy if you want them logged.",
   "map": {
-    "GBU_12": {
-      "arma": "Bo_GBU12_LGB"
-    },
-    "MK_82*": {
-      "arma": "Bo_Mk82"
-    },
-    "GBU_38": {
-      "arma": "TBD"
-    },
-    "GBU_54*": {
-      "arma": "TBD"
-    },
-    "GBU_31*": {
-      "arma": "TBD"
-    },
-    "MK_84*": {
-      "arma": "TBD"
-    },
-    "AGM_65*": {
-      "arma": "TBD"
-    },
-    "APKWS*": {
-      "arma": "TBD"
-    },
-    "HYDRA_70*": {
-      "arma": "TBD"
-    },
-    "CBU_97*": {
-      "arma": "TBD"
-    },
-    "CBU_87*": {
-      "arma": "TBD"
-    },
-    "GAU8*": {
-      "arma": "TBD",
-      "mode": "gun"
-    }
-  },
-  "_note_red": "Danger-close distances are kept out of the public repo. Add red_m per entry in your private copy if you want them logged."
+    "GBU_12": {"arma": "Bo_GBU12_LGB"},
+    "MK_82*": {"arma": "Bo_Mk82"},
+    "GBU_38": {"arma": "Bo_Mk82"},
+    "GBU_54*": {"arma": "Bo_Mk82"},
+    "GBU_31*": {"arma": "TBD"},
+    "MK_84*": {"arma": "TBD"},
+    "AGM_65*": {"arma": "6Rnd_Missile_AGM_02_F"},
+    "APKWS*": {"arma": "7Rnd_Rocket_04_HE_F"},
+    "HYDRA_70*": {"arma": "7Rnd_Rocket_04_HE_F"},
+    "CBU_97*": {"arma": "TBD"},
+    "CBU_87*": {"arma": "TBD"},
+    "GAU8*": {"arma": "rhs_ammo_PGU13B_HE|rhs_ammo_30x173mm_GAU8_mixed|1000Rnd_Gatling_30mm_Plane_CAS_01_F", "mode": "gun"}
+  }
 }

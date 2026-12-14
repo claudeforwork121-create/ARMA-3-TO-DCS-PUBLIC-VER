@@ -97,6 +97,35 @@ if (isServer) then {
     };
 
     bridge_shadowJet = objNull;
+    // weapon_map "arma" may list candidates split by | ; the first that exists in the
+    // loaded mods wins. A CfgMagazines name stands in for its ammo class. Nothing found:
+    // use the fallback and log AMMO_MISSING once, so a wrong name never spawns nothing.
+    bridge_ammoCache = createHashMap;
+    bridge_fnc_resolveAmmo = {
+        params ["_spec", ["_fallback", "Bo_Mk82"]];
+        private _done = bridge_ammoCache getOrDefault [_spec, ""];
+        if (_done != "") exitWith { _done };
+        private _res = "";
+        {
+            if (_res == "") then {
+                if (isClass (configFile >> "CfgAmmo" >> _x)) then {
+                    _res = _x;
+                } else {
+                    if (isClass (configFile >> "CfgMagazines" >> _x)) then {
+                        private _a = getText (configFile >> "CfgMagazines" >> _x >> "ammo");
+                        if (isClass (configFile >> "CfgAmmo" >> _a)) then { _res = _a; };
+                    };
+                };
+            };
+        } forEach (_spec splitString "|");
+        if (_res == "") then {
+            _res = _fallback;
+            ["AMMO_MISSING", [["spec", _spec], ["using", _fallback]]] call bridge_log;
+        };
+        bridge_ammoCache set [_spec, _res];
+        _res
+    };
+
 
     addMissionEventHandler ["ExtensionCallback", {
         params ["_name", "_fn", "_data"];
@@ -123,12 +152,12 @@ if (isServer) then {
             case "wimp": {
                 _d params ["_id", "_type", "_ammo", "_x", "_y", "_red", "_mode", "_fallback"];
                 ["IMPACT", [["id", _id], ["weapon", _type], ["ammo", _ammo], ["x", _x toFixed 1], ["y", _y toFixed 1], ["red", _red], ["fallback", _fallback]]] call bridge_log;
-                if (_mode != "gun") then { [_ammo, _x, _y] call bridge_fnc_spawnImpact; };
+                if (_mode != "gun") then { [[_ammo] call bridge_fnc_resolveAmmo, _x, _y] call bridge_fnc_spawnImpact; };
             };
             case "gun": {
                 _d params ["_on", "_type", "_ammo", "_fallback"];
                 bridge_gunOn = _on;
-                if (!_fallback) then { bridge_gunAmmo = _ammo; };
+                if (!_fallback) then { bridge_gunAmmo = [_ammo, bridge_cfg get "gun_ammo"] call bridge_fnc_resolveAmmo; };
                 ["GUN", [["on", _on], ["weapon", _type], ["ammo", bridge_gunAmmo]]] call bridge_log;
             };
             case "jetdead": { ["JETDEAD", [["cause", _d select 0]]] call bridge_log; bridge_gunOn = false; };

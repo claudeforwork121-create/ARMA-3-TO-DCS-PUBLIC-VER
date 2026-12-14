@@ -273,6 +273,8 @@ Fill the DCS names from the Phase 0 log and the Arma classes from the config vie
 
 Stored in `weapon_map.json`, loaded by the DLL.
 
+**Candidate lists (14 Dec 2026).** An `arma` value can list several classes split by `|`, for example `rhs_ammo_PGU13B_HE|rhs_ammo_30x173mm_GAU8_mixed|1000Rnd_Gatling_30mm_Plane_CAS_01_F`. The server SQF (`bridge_fnc_resolveAmmo`) uses the first one that exists in the loaded mods. A magazine name stands in for its ammo class, and nothing found means the fallback plus one `AMMO_MISSING` log line. Mod choice: **RHS USAF** first, because the group already runs RHS and Firewill's weapon pack has been pulled from the Workshop. Vanilla A-164 Wipeout names come second. Only confirmed names are used: the RHS gun classes (ACE3 compat configs, RHS tracker) and the Wipeout magazines. GBU-31/Mk-84 and the CBUs stay TBD until the Volume 4 dump script runs in game.
+
 ---
 
 ## 9. Pilot's picture (R5)
