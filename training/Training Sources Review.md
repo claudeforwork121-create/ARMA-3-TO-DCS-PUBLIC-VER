@@ -52,9 +52,14 @@ The joint Army and Marine urban doctrine, public. It says more about planning a 
 
 FM 3-06.11 (644 pages) confirmed the three CQB principles and the clearing and hallway techniques in Volume 9, and **corrected one thing: breaching has four methods (mechanical, ballistic, explosive, thermal), not three.** Its §7-13 CAS material is now in Volume 9 §18: A-10 30 mm penetrates masonry better than 20 mm, high-dive versus retarded low-dive trade-offs, laser problems on glass and metal, and the need to mark friendly positions when only one building separates you. MCWP 3-35.3 and the Marine TBS handouts confirm the door-exposure cautions. The Army *Battle Drill 5* handout confirms the older numbering.
 
+### 2.3c ATP 3-04.1, *Aviation Tactical Employment* (13 Apr 2016) — tier 1, **read 13 Dec (CAS and fires parts)**
+
+Public release, 330 pages. It reproduces the Army aviation **check-in brief**, the **5-Line** call for fire and the **TPM-R** brief from ATP 3-09.32, the list of ways to mark friendly units, and the definition of danger close as inside the 0.1 percent PI distance with the commander accepting risk by passing initials. Also covers JAAT, the three types of terminal attack control, and the note that high attacks help follow targets through urban areas and cut laser error but expose the aircraft to IR and RF missiles. These are now in Solo JTAC SOP §6 and §8 with a public source. Unlike JFIRE, this one can go in the public repo.
+
 ### 2.3b Supplied 13 Dec, read for the fires set but not used in the volumes
 
 - **FM 3-09.21** (Field Artillery Battalion TTP, 2001), **EXOP Oct 2018** (NTC exercise procedures), **DAFMAN 31-131** (small-arms qualification), **NAVMC 3500.61** (Marine Corps Security Force T&R), SAMS monograph *Building a Better Trojan Horse*: extracted; relevant only at the edges (fires coordination terms, training-event structure). Nothing in them changes a volume.
+- **Also in the folder, not used:** DA7 Eurofighter flight manual (marked NATO RESTRICTED, so I did not read it for the repos), CNAF M-3710.7 NATOPS general instructions, TM 9-2350-222-10-2 (M728 combat engineer vehicle), SR-71 manual. None bear on the JTAC or CQB work.
 - **Helicopter manuals** (Mi-24 CWAM POH, CH-47D, UH-60AL, Apache Longbow): extracted; these are aircraft operating manuals. The Mi-24 and Apache are the useful ones, for the OPFOR volume and for helicopter CAS. **Not yet mined**; marked as the next step. Handling follows their distribution markings; they are not committed to either repo.
 
 ### 2.4 ATP 3-06.1 / AFTTP 3-2.29, *Aviation Urban Operations* (Feb 2022) — tier 1, **identified, couldn't read tonight**
@@ -105,6 +110,7 @@ When you find a video, book or manual you want in the set:
 
 - US Army, TC 90-1 *Training for Urban Operations* (2002), approved for public release: https://apps.dtic.mil/sti/pdfs/ADA551168.pdf
 - US Army, TC 3-21.76 *Ranger Handbook* (19 Sep 2025), approved for public release; the copy you supplied was read in full. The April 2017 edition (https://irp.fas.org/doddir/army/tc3-21-76.pdf) is the older one.
+- US Army, ATP 3-04.1 *Aviation Tactical Employment* (13 Apr 2016), approved for public release; the copy you supplied was read for its fires and CAS sections.
 - US Army, FM 3-06.11 *Combined Arms Operations in Urban Terrain* (Feb 2002); USMC MCWP 3-35.3 (1998); Marine Corps Basic School handouts on urban operations; all public release.
 - US Army / USMC, ATP 3-06 / MCTP 12-10B *Urban Operations* (July 2022), approved for public release: https://irp.fas.org/doddir/army/atp3_06.pdf
 - ALSA, ATP 3-06.1 / MCRP 3-20.4 / NTTP 3-01.04 / AFTTP 3-2.29 *Aviation Urban Operations* (Feb 2022), approved for public release: https://www.alsa.mil/mttps/auo/

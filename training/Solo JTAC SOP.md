@@ -124,7 +124,7 @@ Volume 1 §7: once the 9-line is out, don't switch from Type 1 to Type 2/3 mid-a
 - **Laser:** keep the laser on from "**LASER ON**" until the bomb hits. You can't move or fight while lasing; get into a secure position first. Check the laser-target line and the final attack heading (FAH outside ±10° and inside ±45° of the LTL, Volume 1 §4).
 - **IR pointer at night:** "SPARKLE" on the target; the pilot calls "**SNAKE**" if he wants it moved. Only works if the bridge shows IR to the pilot (Phase 0 Test 3).
 - **Smoke:** you have to be close to throw it. Usually a 40 mm smoke round or a scripted mark. Correct from the smoke ("from the mark, 200 north").
-- **Marking yourself** (friendly position): IR strobe or a smoke colour you've briefed. Only when the pilot needs it; it also tells the enemy.
+- **Marking yourself** (friendly position): IR strobe or a smoke colour you've briefed. Only when the pilot needs it; it also tells the enemy. **[13 Dec]** ATP 3-04.1 (public release, 2016) lists the means Army ground units use to mark friendlies: VS-17 panels, MRE heaters, IR strobes, IR chemical lights and glint tape, and says the choice depends on terrain, foliage and where the aircraft are relative to you. Brief which one you're using.
 
 ---
 
@@ -151,8 +151,10 @@ Sometimes the only fire support that can save you is the jet, and you're inside 
 2. Pick the **smallest effective weapon** (30 mm gun first, Volume 1 §1.1).
 3. **Run-in parallel** to your position, not over your head, so a short or long release doesn't land on you.
 4. Line 6 remarks: "**DANGER CLOSE**, friendlies [distance] [direction] from target." The pilot must read back "danger close".
-5. As the commander, you accept the risk by giving your initials ("DANGER CLOSE, initials CL" or your callsign letters).
+5. As the commander, you accept the risk by giving your initials ("DANGER CLOSE, initials CL" or your callsign letters). **[13 Dec]** ATP 3-04.1 defines "danger close" as ordnance inside the 0.1 percent probability-of-incapacitation distance, which means you are accepting about a 1 in 1,000 chance of a friendly casualty. It says to state "cleared danger close" in line 5 of the call and pass the initials, and that this clearance may be preplanned. Adding "at my command" makes the aircraft call "ready to fire" and wait for you.
 6. **Get into the best cover you've got** and keep your head down at impact.
+
+**[13 Dec] Helicopter variant: the 5-Line.** When the aircraft is an Army attack helicopter (Apache), ATP 3-04.1 says to use the friendly-centric 5-Line, which does not need a JTAC: (1) observer and warning order ("[aircraft], this is [you], fire mission, over"); (2) friendly location and mark; (3) target location (bearing and range, TRP, grid); (4) target description and mark; (5) remarks (threats, danger close, restrictions, at my command). If the airspace between the aircraft and target is clear, sending it is clearance to fire unless line 5 says "danger close" or "at my command". New teams give a **check-in brief** first (aircraft, team, munitions, night vision, station time). Before attacking, the crew works out its technique, pattern, munitions and ranges (TPM-R). The 9-line in §4 stays the fixed-wing format.
 
 ---
 
