@@ -122,7 +122,7 @@ Your observation post (OP) is the most important ground decision you make.
 
 - **Rest the weapon** on cover whenever you can (ACE weapon resting and bipods). It cuts sway a lot.
 - **Prone is the most stable** firing position. Use the stance system to stay prone behind low cover.
-- **Zero your sights** to the expected distance. ACE3 Advanced Ballistics makes range estimation matter.
+- **Zero your sights** to the expected distance. ACE3 Advanced Ballistics makes range estimation matter. **[13 Dec]** The Army's rifle manual (TC 3-22.9, 2016, public release) builds the zero in steps: a mechanical zero, laser bore-light, grouping and zeroing at 25 m, then confirming out to 300 m. Aim breaks down into sight alignment, sight picture and trigger control, and it treats breathing control and holding a steady position with a natural pause as separate parts of the shot. For a stationary target under 300 m with little wind and a confirmed 200 or 300 m zero, aim at the centre of visible mass with no hold-off.
 - **Short, controlled bursts or single aimed shots.** Your ammo is limited and resupply doesn't exist.
 - **Suppression matters.** ACE3 and Arma AI react to rounds landing near them. Fire at the enemy's position to make them duck while you move.
 - **Range estimation.** Use the map, the laser rangefinder, or a known-size object. The AI enemy typically starts hitting you consistently inside 300 m.

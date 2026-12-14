@@ -60,6 +60,15 @@ Public release, 330 pages. It reproduces the Army aviation **check-in brief**, t
 
 Public release, 88 pages. Confirms every word the night and CAS volumes use: SPARKLE, SNAKE, MATCH SPARKLE, LASER ON / LASING, CLEARED HOT, VISUAL, BLIND, NO JOY, TALLY, ABORT, BUDDY LASE, SPLASH (5 seconds before impact, called to the observer). Adds BUZZSAW and FLASHLIGHT as marking words. It has **no strobe word** and no "danger close" entry; those stay in the remarks line of the call. This is the public source for the brevity tables, so the private JFIRE is no longer the only backing.
 
+### 2.3f Checked 21:50, second batch (about 40 files)
+
+- **JP 3-09.1 *Laser Designation Operations* (1999): matches.** 20° safety zone (±10° of the target-to-designator line), best attack 10 to 45° either side, laser-target line passed in degrees magnetic, and a helicopter exclusion zone around the designator. No change to the SOP or Volume 1.
+- **TC 3-22.9 *Rifle and Carbine* (2016): one addition** to Volume 7 §5 (25 m zero, confirm to 300 m; sight alignment, sight picture, trigger control).
+- **OPFOR (WEG 2015 vol 2, TC 7-100.2, FM 7-100.1): one caveat** added to the OPFOR volume. The brigade air-defense layers match; "27 launchers" and SA-25 are not in the guide.
+- **Not mined, no change expected:** FM 3-21.8 (2007), ATP 3-21.10, TC 3-21.8, FM 3-22.9, FM 6-20-40, FM 3-25.26, STP 21-1-SMCT, STP 7-11B24, FM 21-60, FM 6-30, ATP 3-09.42, ATP 3-94.2, JP 3-09 (2010), AFDP 3-52 and the CALL airspace paper. They overlap what the volumes already cite. If you want a specific one checked line by line, say which.
+- **Not relevant:** FM 34-52 and FM 2-22.3 (interrogation and HUMINT), FM 3-28 (civil support), the Arctic manual ATP 3-90.96, medical evacuation ATP 4-02.2, AR 95-1, TC 3-04.11, and the AH-64A and OH-58 maintenance manuals.
+- **Distribution:** **FM 100-2-1 (1984) is limited to US Government agencies and the AH-64D aircrew training manual (draft TC 3-04.42) is DoD only.** Neither is used, and nothing from them goes in either repo. FM 101-20 (1981) has no marking. The rest show "approved for public release".
+
 ### 2.3e Supplied 21:19, identified but not yet read
 
 - **Fires:** JP 3-09.1 Laser Designation Operations (1999), JP 3-09 Joint Fire Support (2006), FM 6-30 observed fire, ATP 3-09.42 Fire Support for the BCT (2016), MCWP 3-16, ATP 3-94.2, FM 6-20-40, airspace control AFDP 3-52.

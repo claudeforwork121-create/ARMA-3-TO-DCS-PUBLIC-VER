@@ -75,16 +75,16 @@ CNA's study of 2022–23 shows Russian CAS changing quickly once Ukrainian MANPA
 
 ## 5. Red weapons and danger-close house rules
 
-Russian risk-estimate distances aren't published. **House rules** borrowing the nearest US equivalent's danger-close distance (the figures are in Volume 1 §8.1, kept in the private repo), plus the area-fire styles above:
+Russian risk-estimate distances aren't published. **House rules** borrowing the nearest US equivalent (from Volume 1 §8.1), plus the area-fire styles above:
 
 | Red weapon | House-rule danger close (m) | Basis |
 |---|---|---|
-| 30 mm guns (Su-25, Mi-28, Ka-52) | = US 30 mm | US 30 mm |
-| Kh-25ML / Kh-29 (laser/TV missiles) | = Maverick / larger (*Analysis*) | Maverick / larger warhead (*Analysis*) |
-| FAB-250 | = Mk-82 | Mk-82 |
-| FAB-500 (incl. UMPK) | = Mk-83/84 | Mk-83/84 |
+| 30 mm guns (Su-25, Mi-28, Ka-52) | 100 | US 30 mm |
+| Kh-25ML / Kh-29 (laser/TV missiles) | 175 / 250 | Maverick / larger warhead (*Analysis*) |
+| FAB-250 | 285 | Mk-82 |
+| FAB-500 (incl. UMPK) | 390–405 | Mk-83/84 |
 | FAB-1500 / FAB-3000 (UMPK) | **600+** | Larger than any US figure in Volume 1 (*Analysis*) |
-| S-8 / S-13 rockets, **direct fire** | = 2.75 in from a jet | 2.75 in from a jet |
+| S-8 / S-13 rockets, **direct fire** | 270 | 2.75 in from a jet |
 | S-8 / S-13 rockets, **lofted** | **500** | Area fire comparable to Grad (*Analysis*) |
 | Glide-bomb CEP | treat as **±30–50 m** | SVP-24-class accuracy (*Analysis*) |
 
@@ -107,6 +107,7 @@ Each motorized rifle or tank **brigade** has an anti-aircraft **missile-artiller
 - TRADOC states the aim plainly: tactical air defense exists to **deny the enemy regular close air support** during the ground battle.
 - **Pantsir** is the most widespread Russian short-range system today (RUSI); **Tor-M2 and Pantsir-S2** are the primary SHORAD systems that keep up with maneuver units.
 - System ranges and altitudes are in Volume 1 §8.2 (JFIRE tables).
+- **[13 Dec] Cross-check against public sources.** TRADOC's 2015 *Worldwide Equipment Guide* (vol 2, air and air defense) lists the same layers for a brigade: a 2S6M1 (Tunguska) short-range gun/missile system, SA-13b / Strela-10 vehicles, and SA-24 (Igla-S) as the man-portable launcher, with SA-16, SA-14 and SA-7b as older ones. It gives the Strela-10M3 (SA-13) a **5,000 m maximum range and 3,500 m maximum altitude, 10 m minimum altitude**, with a battery of six launcher vehicles, and describes Pantsir as a battery of up to six combat vehicles with a 36–38 km search radar. TC 7-100.2 (2011) says a maneuver battalion normally has a MANPADS **platoon**, which may be kept at battalion or split into **squads** and sent down to the companies, and that its leader coordinates with the forward air controller to avoid fratricide. **Not confirmed:** the guide does not show "27 launchers" for a MANPADS battery or an SA-25. Treat the 27 as a planning figure from the earlier source, not a doctrinal count, and don't rely on SA-25 until it is checked. Both OPFOR manuals describe the *training* opposing force that US units fight, not the real Russian order of battle, so the table is a scenario template.
 
 ### 6.2 Red AD tactics for your games (*Analysis*, from the sources above)
 1. **Layer it.** MANPADS with the forward companies; Strela-10/Tunguska behind the battalion; Tor/Pantsir protecting the brigade's artillery and command post. Blue aircraft that dodge one layer run into the next.
