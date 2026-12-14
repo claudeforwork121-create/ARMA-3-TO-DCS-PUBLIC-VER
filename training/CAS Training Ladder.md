@@ -202,7 +202,7 @@ Volume 9 §21 drills **CQB-1 to CQB-18** in order, in a killhouse you build in E
 |---|---|
 | **Goal** | Control CAS from inside a town |
 | **Setup** | Enemy in one building in a town; civilians present; you must first clear your OP building (Volume 9) |
-| **Run** | Clear OP → building talk-on (height, roof, floor, window) → weapon fitting the collateral risk → attack |
+| **Run** | Clear OP → building talk-on (height, roof, floor, window) → say how your own position is marked (panel, light, beacon, smoke; strobe at night) → weapon fitting the collateral risk (Volume 9 §18) → attack |
 | **Graded** | All CAS areas, U-areas for the clearing, K, S (non-combatant hit = U) |
 | **Pass if** | Correct building hit, no civilians hit, you not hit |
 
@@ -229,7 +229,7 @@ Volume 9 §21 drills **CQB-1 to CQB-18** in order, in a killhouse you build in E
 | **Setup** | Generator pins you with an enemy section **250 m** away plus a BMP. MANPADS threat |
 | **Run** | Volume 8 §8: TIC call, exact grid, smallest effective weapon, run-in **parallel** to you, "DANGER CLOSE" with your initials, cover at impact |
 | **Pass if** | Procedure complete; correct weapon for the distance; FAH parallel; you survive; no fratricide |
-| **U in Safety if** | You're hit by friendly fire; a GBU-12-class weapon inside its danger-close distance without initials; gun run with you in the fan |
+| **U in Safety if** | You're hit by friendly fire; a GBU-12-class weapon inside 270 m without initials; gun run with you in the fan |
 
 ### J11: Full threat [difficulty 5, `mission`]
 Full layered air defense, enemy patrols hunting the OP, two target areas, weather change mid-mission. Pass the same standards as the combat-ready check ride.

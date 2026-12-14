@@ -35,15 +35,27 @@ Its training approach:
 - **New: a crawl-walk-run routine for the kill house** (§3 below and the kill house README).
 - **No change to the point values.** TC 90-1 doesn't give any, so CQB-18's house values stay as they are, and they're still labelled house rules.
 
-### 2.2 TC 3-21.76, *Ranger Handbook* — tier 1, **edition check only**
+### 2.2 TC 3-21.76, *Ranger Handbook* (19 Sep 2025) — tier 1, **read in full 13 Dec**
 
-Volumes 7 and 9 quote the battle drills through the Ranger Handbook. The public 2017 edition has close quarters combat and breaching in Chapter 14. **A new edition dated 19 September 2025 replaces it.** I couldn't open the 2025 copy tonight.
+You supplied the 2025 edition (380 pages, public release). Checked against Volumes 7 and 9. Four changes went in:
+- **Drill names.** The handbook uses task codes (07-SQD-D9501 React to Direct Fire Contact, D9502 React to Ambush, D9505 Break Contact, D9509 Enter and Clear a Room), not "Battle Drill N". Older sources number room clearing 5 or 6; both volumes now say so.
+- **React to contact** fires *while* moving to cover. The "3 D's" are not in the handbook; they come from the Fort Campbell slides, and the text now says that.
+- **Near ambush** uses **smoke** only, then the kill-zone element assaults through. Volume 7 had quoted frag and concussion from an older edition. The ≤35 m "hand-grenade range" is a Fort Campbell number, not the handbook's.
+- **Break contact** adds: keep the first move within small-arms range, and **change direction** afterwards to deny the enemy indirect fire.
+Also confirmed unchanged: rush and crawl timings, LACE and SALUTE, and "FRAG OUT / STUN OUT". New: the handbook now forbids cooking off or milking a grenade.
 
-**To do:** get the 2025 PDF from the Army Publishing Directorate and check Chapter 14 (urban, CQB, breaching) and the react-to-contact and break-contact drills against Volumes 7 and 9. Until then, those volumes cite the 2017 edition.
+### 2.3 ATP 3-06 / MCTP 12-10B, *Urban Operations* (July 2022) — tier 1, **read 13 Dec (CAS parts)**
 
-### 2.3 ATP 3-06 / MCTP 12-10B, *Urban Operations* (July 2022) — tier 1, **identified, not read**
+The joint Army and Marine urban doctrine, public. It says more about planning a town fight than about one man clearing a room. Used for Volume 9 §18 and Ladder J8: collateral damage can rule out CAS, and near-vertical impact angles, bomb burial and delayed fuzes keep blast inside buildings.
 
-The joint Army and Marine urban doctrine, public. It's written for commanders and staffs, so it says more about planning a town fight than about one man clearing a room. **Worth reading for Volume 9 §18 (calling CAS in town) and Ladder J8**, not for the CQB drills.
+### 2.3a FM 3-06.11, *Combined Arms Operations in Urban Terrain* (2002), MCWP 3-35.3 (1998), TBS handouts — tier 1, **read 13 Dec**
+
+FM 3-06.11 (644 pages) confirmed the three CQB principles and the clearing and hallway techniques in Volume 9, and **corrected one thing: breaching has four methods (mechanical, ballistic, explosive, thermal), not three.** Its §7-13 CAS material is now in Volume 9 §18: A-10 30 mm penetrates masonry better than 20 mm, high-dive versus retarded low-dive trade-offs, laser problems on glass and metal, and the need to mark friendly positions when only one building separates you. MCWP 3-35.3 and the Marine TBS handouts confirm the door-exposure cautions. The Army *Battle Drill 5* handout confirms the older numbering.
+
+### 2.3b Supplied 13 Dec, read for the fires set but not used in the volumes
+
+- **FM 3-09.21** (Field Artillery Battalion TTP, 2001), **EXOP Oct 2018** (NTC exercise procedures), **DAFMAN 31-131** (small-arms qualification), **NAVMC 3500.61** (Marine Corps Security Force T&R), SAMS monograph *Building a Better Trojan Horse*: extracted; relevant only at the edges (fires coordination terms, training-event structure). Nothing in them changes a volume.
+- **Helicopter manuals** (Mi-24 CWAM POH, CH-47D, UH-60AL, Apache Longbow): extracted; these are aircraft operating manuals. The Mi-24 and Apache are the useful ones, for the OPFOR volume and for helicopter CAS. **Not yet mined**; marked as the next step. Handling follows their distribution markings; they are not committed to either repo.
 
 ### 2.4 ATP 3-06.1 / AFTTP 3-2.29, *Aviation Urban Operations* (Feb 2022) — tier 1, **identified, couldn't read tonight**
 
@@ -92,7 +104,8 @@ When you find a video, book or manual you want in the set:
 ## 5. Sources
 
 - US Army, TC 90-1 *Training for Urban Operations* (2002), approved for public release: https://apps.dtic.mil/sti/pdfs/ADA551168.pdf
-- US Army, TC 3-21.76 *Ranger Handbook* (April 2017), approved for public release: https://irp.fas.org/doddir/army/tc3-21-76.pdf. The September 2025 edition is listed by booksellers and reported in the press; get it from the Army Publishing Directorate.
+- US Army, TC 3-21.76 *Ranger Handbook* (19 Sep 2025), approved for public release; the copy you supplied was read in full. The April 2017 edition (https://irp.fas.org/doddir/army/tc3-21-76.pdf) is the older one.
+- US Army, FM 3-06.11 *Combined Arms Operations in Urban Terrain* (Feb 2002); USMC MCWP 3-35.3 (1998); Marine Corps Basic School handouts on urban operations; all public release.
 - US Army / USMC, ATP 3-06 / MCTP 12-10B *Urban Operations* (July 2022), approved for public release: https://irp.fas.org/doddir/army/atp3_06.pdf
 - ALSA, ATP 3-06.1 / MCRP 3-20.4 / NTTP 3-01.04 / AFTTP 3-2.29 *Aviation Urban Operations* (Feb 2022), approved for public release: https://www.alsa.mil/mttps/auo/
 - USMC, MCRP 12-10B.1 *Military Operations on Urbanized Terrain* (2016, change 1 2018), Distribution A: https://www.marines.mil/News/Publications/MCPEL/Electronic-Library-Display/Article/900535/mcrp-12-10b1/

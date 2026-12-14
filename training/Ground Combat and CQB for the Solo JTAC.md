@@ -1,6 +1,6 @@
 # Ground Combat and CQB for the Solo JTAC
 
-*Volume 7 of the Arma 3 fires set. Written 12 Dec 2026 for one person on the ground (usually alone, sometimes with one other troop) in Arma 3 with ACE3 and TFAR, controlling one DCS A-10.*
+*Volume 7 of the Arma 3 fires set. Written 12 Dec 2026 for one person on the ground (usually alone, sometimes with one other troop) in Arma 3 with ACE3 and TFAR, controlling one DCS A-10. §6, §7 and §8.3 re-checked on 13 Dec 2026 against the full text of TC 3-21.76 Ranger Handbook (19 Sep 2025); changes are marked **[13 Dec]**.*
 
 **What this is.** The infantry basics you need to stay alive long enough to control air. It's built from public, approved-for-release US Army training manuals (listed at the end) and adapted for Arma. Anything that's my own adaptation for a one-man team or for the game is marked **Analysis**.
 
@@ -132,32 +132,34 @@ Your observation post (OP) is the most important ground decision you make.
 
 ## 6. Battle drills
 
-A battle drill is a set of immediate actions for common combat situations. "ATP 3-21.8 (which supersedes the older FM 7-8), the Army defines a battle drill as "standardized collective actions made in response to common battle occurrences." The squad and platoon drills assume 9–40 people. Below each is the real drill, then the **one-man version (*Analysis*)**.
+A battle drill is a set of immediate actions for common combat situations. In ATP 3-21.8 (which supersedes the older FM 7-8), the Army defines a battle drill as "standardized collective actions made in response to common battle occurrences." The squad and platoon drills assume 9–40 people. Below each is the real drill, then the **one-man version (*Analysis*)**.
+
+**[13 Dec] Numbering.** Older sources number these "Battle Drill 1, 3, 5, 6" (and the Boise State handout calls room clearing Battle Drill 5, an older text calls it 6). The 2025 Ranger Handbook, chapter 8, drops those numbers and uses task codes: React to Direct Fire Contact (07-SQD-D9501), Break Contact (07-SQD-D9505), React to Ambush (07-SQD-D9502), Enter and Clear a Room (07-SQD-D9509), React to Indirect Fire (07-SQD-D9504). Use the task names; the numbers change between editions.
 
 ### 6.1 React to direct fire contact (Battle Drill 1)
-**Real drill:** The Ranger Handbook's version opens with two actions: "Soldiers immediately assume the nearest covered positions. Soldiers return fire immediately on reaching the covered positions." The squad in contact then returns fire, seeks cover, gains fire superiority, sets local security and reports by SALUTE. "The section/squad in contact-- a. Deploys -- (1) Returns fire. (2) Seeks cover. (3) Establishes fire superiority. (4) Establishes local security." Soldiers call out the enemy with the "3 D's": direction, distance and description. Fort Campbell's training slide gives the example: "3 enemy small arms, 12o'clock, 50 meters."
+**Real drill:** **[13 Dec]** The 2025 Ranger Handbook (07-SQD-D9501) has the team in contact return "well-aimed suppressive fire on known or suspected enemy positions *while taking up a covered position*": fire as you move to cover, not after you arrive (older editions said return fire on reaching cover). The team not in contact takes the nearest covered and concealed position. Team leaders control fire with a standard fire command: alert, weapon or ammunition, target description, direction, range, method, control, execution, termination. The squad leader moves to where he can see and control the fight, assesses enemy size and flanks, and reports. Soldiers also call out the enemy with the "3 D's": direction, distance and description. That phrase comes from Fort Campbell's training slides, not the handbook; their example is "3 enemy small arms, 12o'clock, 50 meters."
 
 **Solo version:**
 1. **Get to cover** at once. Dropping prone counts if there's nothing else.
-2. **Return fire** to make them duck, but only enough to buy time.
+2. **Return fire** to make them duck, but only enough to buy time. **[13 Dec]** Start it as you move: the 2025 drill fires while taking cover, not after.
 3. **Locate**: how many, where, what weapons. Use the 3 D's in your head.
 4. **Decide in seconds:** break contact (§6.2), call CAS (if the jet is on station and you can mark), or hold and fight (only if they're few and you have cover).
 5. **Report** to the pilot: "HAWG, [callsign] in contact, [direction] [distance], [size]." The pilot needs to know you're busy and where you are.
 
 ### 6.2 Break contact
-**Real drill (summary):** one element fires while the other moves away, then they swap, using smoke to screen. Break Contact is Battle Drill 3 in the older numbering.
+**Real drill (summary):** one element fires while the other moves away, then they swap, using smoke to screen. **[13 Dec]** The 2025 handbook (Break Contact, 07-SQD-D9505) adds three points that matter solo: the first move should not exceed small-arms range, so your base of fire can still cover you; the moving element uses smoke (grenades, 40 mm) to screen the move and occupies an overwatch position; and once contact is broken the leader should **change the direction of movement**, because that makes it harder for the enemy to put indirect fire on you.
 
 **Solo version:**
 1. **Smoke** between you and the enemy (throw it toward them or upwind of you).
 2. **Fire a burst**, then **rush** to the next covered position behind you, out of their line of sight.
-3. Repeat until you're out of sight. Then **keep moving** for at least a few hundred metres before you stop.
+3. Repeat until you're out of sight. Then **keep moving** for at least a few hundred metres before you stop, and **change your direction of travel** once you're out of sight (2025 handbook: it denies the enemy an easy indirect-fire target).
 4. Go to your planned fallback OP. Check yourself for wounds (ACE).
 5. **Tell the pilot** where you are now. The old position may be a target.
 
 ### 6.3 React to ambush
-**Real drill (near ambush, within hand-grenade range):** the Ranger Handbook says soldiers in the kill zone fire back at once; "If— Cover is available, without order or signal, Soldiers seek the nearest covered position, assume the prone position, and throw fragmentation or concussion and smoke grenades." Fort Campbell defines near ambush as initial contact "within hand grenade range (≤35 meters)".
+**Real drill (near ambush, within hand-grenade range):** soldiers in the kill zone fire back at once, take the nearest cover if there is any, go prone, and throw **smoke** grenades. **[13 Dec]** The 2025 handbook (React to Ambush, 07-SQD-D9502) says smoke only; older editions also had frag and concussion grenades here, and an earlier version of this volume quoted that. Right after the smoke goes off, the soldiers in the kill zone **assault through** the ambush using fire and movement while those outside it suppress and shift fire. In a **far ambush** (beyond grenade range) the soldiers in the kill zone return fire, seek cover and suppress, while the rest flank the enemy along a covered route. Fort Campbell defines near ambush as initial contact "within hand grenade range (≤35 meters)"; the handbook gives no number.
 
-**Solo version:** in a near ambush there's no time to think. Grenade (frag if you have it, smoke otherwise), fire, and move **out of the kill zone**, usually sideways and away, not back down the road they're covering. In a far ambush, get to cover and break contact.
+**Solo version (*Analysis*):** in a near ambush there's no time to think. Fire, throw **smoke** (not a frag at 35 m; it also covers your move), and get **out of the kill zone**, usually sideways and away, not back down the road they're covering. This is the one place the solo drill deliberately differs from the doctrine: a unit assaults through, but one rifleman assaulting a prepared kill zone is a bad idea. If the ambushers are only one or two and you have grenades and ammo, assaulting through is still the doctrine's answer. In a far ambush, get to cover and break contact.
 
 ### 6.4 React to indirect fire (artillery and mortars)
 **Solo version:** get down, then get **out of the impact area**, ideally sideways out of the line between the enemy guns and you. Don't stay in a spot the enemy has already ranged. Note the impact direction and spacing for your report.
@@ -203,8 +205,8 @@ The training doctrine has the squad leader report hostile fire locations to the 
 - At a corner, **slice the pie**: step out a little at a time so you see a slice of what's around it before it can see all of you.
 - Cross streets at a run, using smoke if you're observed.
 
-### 8.3 How a real team clears a room (Battle Drill 6, for understanding)
-The standard drill uses a four-man team that enters, then fans out to assigned positions. The training version puts it this way: "The team members move toward their points of domination, engaging all threat or hostile targets in sequence in their sector." Those positions are usually corners, with overlapping sectors. "Points of domination should not be in front of doors or windows, so team members are not silhouetted to the outside of the room. No movement should mask the fire of any of the other team members." Shooters also have to tell hostile from non-hostile occupants: "Team members must exercise fire control and discriminate between hostile and noncombatant room occupants."
+### 8.3 How a real team clears a room (Enter and Clear a Room, for understanding)
+The standard drill (07-SQD-D9509 in the 2025 handbook; "Battle Drill 5/6" in older ones) uses a four-man clearing team that enters, then fans out to assigned positions. **[13 Dec]** In the 2025 version the first man goes left or right "along the path of least resistance" to one of two corners, the second goes the opposite way, the third opposite the second, the fourth opposite the third; a security team holds the corridor outside; a short room (closet, bathroom) is called "SHORT ROOM" so the last two men know not to enter; the leader calls "CLEAR", the squad leader steps in, reports and marks the entry point. Grenades are optional and follow the rules of engagement and the building: "FRAG OUT" or "STUN OUT" is called, and thin walls and floors let fragments through. The training version puts it this way: "The team members move toward their points of domination, engaging all threat or hostile targets in sequence in their sector." Those positions are usually corners, with overlapping sectors. "Points of domination should not be in front of doors or windows, so team members are not silhouetted to the outside of the room. No movement should mask the fire of any of the other team members." Shooters also have to tell hostile from non-hostile occupants: "Team members must exercise fire control and discriminate between hostile and noncombatant room occupants."
 
 Two choices underlie every entry:
 - **Immediate entry**: go in as soon as the door is open. Fast; you get surprise.
@@ -277,7 +279,7 @@ The CAS Training Ladder (Volume 5) uses these as prerequisites.
 - US Army, TC 3-21.75 *The Warrior Ethos and Soldier Combat Skills* (2013), approved for public release: https://irp.fas.org/doddir/army/tc3-21-75.pdf
 - US Army, ATP 3-21.8 *Infantry Rifle Platoon and Squad* (Jan 2024), approved for public release: https://tamucc.edu/education/departments/rotc/files/atp_3-21.8.pdf
 - US Army, TC 3-21.8 *Infantry Rifle Platoon and Squad Collective Task Publication* (2013)
-- US Army Ranger Handbook, battle drills (react to contact, react to ambush), via Boise State ROTC
+- US Army, TC 3-21.76 *Ranger Handbook* (19 Sep 2025), approved for public release, chapter 8 battle drills and appendix A; **[13 Dec]** checked against the full text. Earlier versions of this volume quoted an older edition via Boise State ROTC
 - Army task 071-326-0502 *Move Under Direct Fire* (via armystudyguide.com)
 - Fort Campbell react-to-contact training slides (home.army.mil)
 - Elon ROTC, *Common Battle Drills for All Infantry Units*

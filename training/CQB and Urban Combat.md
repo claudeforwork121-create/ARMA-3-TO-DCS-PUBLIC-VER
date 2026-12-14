@@ -1,6 +1,6 @@
 # CQB and Urban Combat
 
-*Volume 9 of the Arma 3 fires set. A comprehensive close-quarters battle (CQB) and urban combat manual for one person (sometimes two) in Arma 3 with ACE3. Written 12 Dec 2026. It expands Volume 7 §8.*
+*Volume 9 of the Arma 3 fires set. A comprehensive close-quarters battle (CQB) and urban combat manual for one person (sometimes two) in Arma 3 with ACE3. Written 12 Dec 2026. It expands Volume 7 §8. Re-checked on 13 Dec 2026 against the full texts of FM 3-06.11 (2002), ATP 3-06 / MCTP 12-10B (2022), MCWP 3-35.3 (1998) and TC 3-21.76 (Sep 2025); changes are marked **[13 Dec]**.*
 
 **Where it comes from.** The doctrine is from public, approved-for-release US Army and Marine Corps manuals: mainly FM 3-06.11 *Combined Arms Operations in Urban Terrain* (2002), its successor ATTP 3-06.11, FM 3-21.8 / ATP 3-21.8, FM 21-75, MCWP 3-35.3, and the CALL article that critiqued the old Battle Drill 6. Real CQB is a team activity. **Every one- and two-man adaptation, and every note about Arma behavior, is my own Analysis**, marked as such.
 
@@ -39,7 +39,7 @@
 
 FM 3-06.11's precision room clearing rests on three principles:
 - **Surprise.** The enemy shouldn't know you're coming until you're in. Every second of warning lets him aim at the door.
-- **Speed.** Fast enough to reach your position before the occupant can react, but not so fast you can't shoot accurately. CALL's article says movement through the door should be deliberate, not a run.
+- **Speed.** Fast enough to reach your position before the occupant can react, but not so fast you can't shoot accurately. CALL's article says movement through the door should be deliberate, not a run. **[13 Dec]** FM 3-06.11 defines it the same way: speed is not how fast you enter, it is how fast the threat is eliminated and the room is cleared.
 - **Controlled violence of action.** Overwhelming, decisive action at the moment of entry, *controlled*: every shot aimed and every target identified.
 
 **For you alone (*Analysis*):** surprise is the principle you can keep. Speed and violence of action are what a team brings; one person brings much less of both. So your solo method leans hard on surprise and on seeing as much as possible *before* committing.
@@ -136,10 +136,11 @@ FM 3-06.11 chapter 3 covers individual urban movement:
 - CALL's technique has one lead man **ride the door** to the wall as he enters, both opening it fully and checking nobody's behind it.
 
 ### 6.3 Breaching (overview)
-Breaching means forcing a way in. The doctrine lists three kinds:
-- **Mechanical:** ram, crowbar, kick, bolt cutters.
+Breaching means forcing a way in. **[13 Dec]** FM 3-06.11 lists **four** methods (an earlier version of this volume said three):
+- **Mechanical:** ram, crowbar, saws, sledgehammer. FM 3-06.11 plans it as the backup to a ballistic or explosive breach. Kicking the door is the least preferred: hard and tiring.
 - **Ballistic:** shotgun shots at the hinges or lock.
 - **Explosive:** charges on the door or wall.
+- **Thermal:** a torch cutting door hinges and other metal.
 
 **In Arma (*Analysis*):** what's possible depends on your mod set. Vanilla Arma lets you open unlocked doors; ACE3's explosives can blow open some doors and walls; other mods add breaching tools and charges. Check what your server has before planning on it. Whichever you use, **an explosive breach or grenade warns everyone in the building**: follow it immediately or not at all.
 
@@ -147,7 +148,7 @@ Breaching means forcing a way in. The doctrine lists three kinds:
 
 ## 7. Clearing rooms: the team method (to understand it)
 
-The standard drill is Battle Drill 6 *Enter Building / Clear Room* for a four-man fire team. FM 3-21.8's urban chapter summarizes the roles; CALL's article refines them.
+The standard drill is *Enter Building / Clear Room* (Battle Drill 5 or 6 in older numbering; **Enter and Clear a Room, 07-SQD-D9509** in the 2025 Ranger Handbook) for a four-man clearing team. FM 3-21.8's urban chapter summarizes the roles; CALL's article refines them. **[13 Dec]** The 2025 handbook does not pre-assign directions: the first man goes left or right along the path of least resistance to one of two corners, and each following man goes the opposite way from the one before. Treat the "deep corner / buttonhook" split below as the CALL technique, not the only one.
 
 **Sequence:**
 1. The team **stacks** beside the door, physically touching, weapons down except #1.
@@ -289,6 +290,8 @@ After the building or the rooms you need are clear:
 
 **Doctrine has changed.** The old drills threw a fragmentation grenade into every room; FM 21-75 said to throw a hand grenade before entering a door, window, room, hall, stairwell or any other entry point. CALL's article argues against that: in Mogadishu a grenade thrown into a hallway brought down the roof, cut visibility and slowed the clearing. It recommends frags only against heavy resistance, stun grenades as the default, and using grenades sparingly so the enemy can't learn your timing.
 
+**[13 Dec] Where the current texts stand.** FM 3-06.11 (2002) makes the grenade optional (the number 2 man *may* throw a frag, concussion or stun grenade, consistent with the rules of engagement and the building) and says units may drop it to protect noncombatants. The 2025 Ranger Handbook keeps it optional for high-intensity operations, tells the thrower to call "FRAG OUT" or "STUN OUT", warns that fragments get through thin walls and floors, and **forbids cooking off or "milking" a grenade** (FM 3-06.11 said to cook it off if appropriate; that is out of date). In Arma you can't cook a grenade anyway; don't look for a way to.
+
 **For you (*Analysis*):**
 - **Frag:** only for rooms with confirmed enemy and no friendlies or civilians. Remember that **thin walls don't stop fragments**; know where you'll stand when it goes off. In Arma, throw it into the room and get back behind the wall.
 - **Stun / flashbang:** if your mods include them (ACE3 has the M84), they're the better tool for a solo entry. Go in immediately after it detonates, while the occupants are stunned.
@@ -339,6 +342,13 @@ Sometimes the best OP is a building. The rules (adapted from FM 3-06.11's defens
 - **Laser masking:** a building between you and the target blocks the laser; lase from a position with a direct view of the target face.
 - **Gun runs on streets:** give a run-in **parallel to the street**, not across it, so rounds walk along the target.
 - **Rooftops** are the easiest targets for a jet; interiors the hardest.
+
+**[13 Dec] What FM 3-06.11 and ATP 3-06 add (public-release manuals; the first one names the A-10):**
+- **Mark your own position.** Only one building may separate enemy and friendly forces, so the manual requires marking panels, lights, electronic beacons, smoke or another positive identification of friendly forces. At night that is the IR strobe (Volume 10 §7). Say how you are marked in the brief.
+- **Weapon fit.** The A-10's 30 mm is "accurate" and "moderately effective" against targets in urban areas and penetrates masonry better than a 20 mm. GP bombs of 500 to 2,000 lb are moderately effective against enemy in large buildings. High-dive runs add accuracy and penetration but also exposure to air defence; low-dive runs with retarded bombs can reach upper floors but penetrate poorly, and bombs sometimes pass through light-clad buildings and explode outside. Rockets and 20 mm are only moderately effective, and 20 mm AP ricochets badly and tracers start fires.
+- **Laser problems.** Glass and shiny metal reflect and scatter the laser, and dust and smoke cut it down further; a laser-guided bomb launched without lock-on, or after the spot is lost, is unpredictable. Lase from a spot that sees the target face, and keep the spot on until impact.
+- **Collateral limits.** ATP 3-06 says damage to adjacent buildings can rule out artillery, mortars or CAS, and that near-vertical impact angles, bomb burial and delayed fuzes confine blast to building interiors. Ask for a steep attack heading and a delay fuze if your weapon allows.
+- **Helicopters help.** FM 3-06.11 says heavily built-up centres limit fixed-wing CAS and push reliance onto rotary-wing support, and that Hellfire laser designation can be lost to reflections off glass and metal. The Apache's 30 mm penetrates masonry better than a 20 mm.
 
 ---
 
@@ -474,6 +484,7 @@ CQB-16 (door discipline), CQB-17 (muzzle and last-man discipline) and CQB-18 (ti
 ---
 
 ## 23. Sources
+- **[13 Dec]** Checked against the full texts of TC 3-21.76 *Ranger Handbook* (19 Sep 2025), ATP 3-06 / MCTP 12-10B *Urban Operations* (2022), FM 3-06.11 (2002), MCWP 3-35.3 (1998), the Marine Corps Basic School handouts B4R5379 / W4N0005XQ-DM *Urban Operations II* and the Army *Battle Drill 5 Enter Building / Clear Room* handout. All are approved for public release.
 - FM 3-06.11 *Combined Arms Operations in Urban Terrain* (Feb 2002), approved for public release. Chapter 3 via [GlobalSecurity](https://www.globalsecurity.org/military/library/policy/army/fm/3-06-11/ch3.htm) and [The Black Vault](https://www.theblackvault.com/documents/fm/fm30611/ch3.pdf); full manual on [archive.org](https://ia802603.us.archive.org/33/items/milmanual-fm-3-06.11-combined-arms-operations-in-urban-terrain/fm_3-06.11_combined_arms_operations_in_urban_terrain.pdf)
 - ATTP 3-06.11 (supersedes FM 3-06.11), approved for public release: https://irp.fas.org/doddir/army/attp3-06-11.pdf
 - FM 21-75 *Combat Skills of the Soldier*, Appendix D, via [GlobalSecurity](https://www.globalsecurity.org/military/library/policy/army/fm/21-75/Appd.htm)
