@@ -148,7 +148,7 @@ Breaching means forcing a way in. **[13 Dec]** FM 3-06.11 lists **four** methods
 
 ## 7. Clearing rooms: the team method (to understand it)
 
-The standard drill is *Enter Building / Clear Room* (Battle Drill 5 or 6 in older numbering; **Enter and Clear a Room, 07-SQD-D9509** in the 2025 Ranger Handbook) for a four-man clearing team. FM 3-21.8's urban chapter summarizes the roles; CALL's article refines them. **[13 Dec]** The 2025 handbook does not pre-assign directions: the first man goes left or right along the path of least resistance to one of two corners, and each following man goes the opposite way from the one before. Treat the "deep corner / buttonhook" split below as the CALL technique, not the only one.
+The standard drill is *Enter Building / Clear Room* (**Battle Drill 6, Enter and Clear a Room, 07-SQD-D9509** in ATP 3-21.8 and the 2025 Ranger Handbook; "Battle Drill 5" in older handouts) for a four-man clearing team. FM 3-21.8's urban chapter summarizes the roles; CALL's article refines them. **[13 Dec]** The 2025 handbook does not pre-assign directions: the first man goes left or right along the path of least resistance to one of two corners, and each following man goes the opposite way from the one before. Treat the "deep corner / buttonhook" split below as the CALL technique, not the only one.
 
 **Sequence:**
 1. The team **stacks** beside the door, physically touching, weapons down except #1.
