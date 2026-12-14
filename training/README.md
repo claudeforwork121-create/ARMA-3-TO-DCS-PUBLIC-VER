@@ -11,6 +11,7 @@ Training material for a solo JTAC in modded Arma 3 (ACE3, TFAR) working with one
 | `CQB and Urban Combat.md` | 9 | Doors, team/two-man/solo room clearing, hallways, stairs, grenades, night, holding a building, 18-drill program |
 | `Night and IR Operations.md` | 10 | Light and moon, NVGs, IR kit and brevity, the SPARKLE sequence, night drills |
 | `Cold Weather Operations.md` | 13 | Cold zones, weapons, batteries, ice fog, marking on snow, CAS and weather, cold injury |
+| `Ground Weapons for the Solo JTAC.md` | 14 | Blue and red infantry kits: ranges, safety distances, marking, threats to aircraft |
 | `Training Sources Review.md` | 12 | Which outside sources were checked; the crawl-walk-run kill house routine |
 | `cards/CAS Kneeboard Cards Set 2.pdf` (+ source HTML) | — | Cards 9–16, printable half-letter |
 | `../docs/Gori Ops Graphics.md` | — | Kill box, holding points, IPs and TRPs |

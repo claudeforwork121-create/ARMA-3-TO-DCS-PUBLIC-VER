@@ -70,6 +70,17 @@ Public release, 88 pages. Confirms every word the night and CAS volumes use: SPA
 - **Not relevant:** FM 34-52 and FM 2-22.3 (interrogation and HUMINT), FM 3-28 (civil support), medical evacuation ATP 4-02.2, AR 95-1, TC 3-04.11, and the AH-64A and OH-58 maintenance manuals.
 - **Distribution:** **FM 100-2-1 (1984) is limited to US Government agencies and the AH-64D aircrew training manual (draft TC 3-04.42) is DoD only.** Neither is used, and nothing from them goes in either repo. FM 101-20 (1981) has no marking. The rest show "approved for public release".
 
+### 2.3g Checked 22:00, third batch (blue weapons, 21 files)
+
+Distribution checked on every file. Used for Volume 14 (*Ground Weapons for the Solo JTAC*).
+
+- **Public release, used:** TC 3-22.240 Medium Machine Gun (2017), FM 3-22.68 (2006), TC 3-22.50 M2 (2017), FM 3-22.27 MK 19 (2003), TM 3-22.31 40-mm Grenade Launchers (2010, C1), TM 3-23.25 Shoulder-Launched Munitions (2010), TC 3-23.30 Grenades and Pyrotechnic Signals (2013), FM 20-32 Mine/Countermine (C1–C4), ATP 3-21.9 Stryker Rifle Platoon and Squad (Jun 2025). The file named "javelin ... engineering manual" is FM 3-22.37 (public).
+- **Public release, not needed this time:** FM 23-14 M249 AR (1994; cover marking checked visually), TC 3-20.40 (2019), FM 7-8 (1992), Army M16/M4 service manual, AR 385-63/MCO 3570.1D Range Safety (23 May 2025; no restriction statement, which is normal for Army regulations).
+- **Distribution C, private only, not quoted:** TM 9-1005-313-10 (M240), TM 9-1005-347-10 (M2A1, 2011), TM 9-1005-319-10 (M16/M4, 2010).
+- **No marking found:** TM 9-1010-221-10 (M203, 1984 reprint). Not used; TM 3-22.31 Table D-1 gives the same M203 data from a public source.
+- **Commercial:** THULS leader's handbook (© M-I-R, 2009). Cross-check only; nothing copied.
+- **Findings:** ATP 3-21.8 Table D-1 and Tables D-8/D-9 lost column headers in extraction. SLM columns matched against FM 3-21.8 Table B-1; M3 MAAWS figures left out pending TC 3-22.84. No source in the set covers the XM7/XM250, the red squad weapon mix (TC 7-100.4), or red hand grenades.
+
 ### 2.3e Supplied 21:19, identified but not yet read
 
 - **Fires:** JP 3-09.1 Laser Designation Operations (1999), JP 3-09 Joint Fire Support (2006), FM 6-30 observed fire, ATP 3-09.42 Fire Support for the BCT (2016), MCWP 3-16, ATP 3-94.2, FM 6-20-40, airspace control AFDP 3-52.
