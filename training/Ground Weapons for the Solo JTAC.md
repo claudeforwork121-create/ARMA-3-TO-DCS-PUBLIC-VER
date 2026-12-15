@@ -76,9 +76,14 @@ TC 3-23.30 warns: don't use M18 or AN-M8 smoke in enclosed spaces (burning grena
 | **M72A3 LAW** | 66 mm | Stationary 200 m, moving 165 m | 1,000 m | 10 m | FM 3-21.8 Table B-1 |
 | **M72A7 improved LAW** | "60-mm" as printed (§11) | 220 m (FM 3-21.8, 2007); 200 m (ATP 3-21.8) | 1,400 m | 25 m | Both tables |
 | **M141 BDM** (bunker defeat) | 83 mm | 500 m | 2,000 m | 15 m | Both tables |
-| **Javelin** | Missile | 2,000 m (M98A1 CLU); 2,500+ m (M98A2 CLU, ATP 3-21.8) | — | Minimum engagement: **top attack 150 m, direct attack 65 m** | FM 3-21.8 Table B-2; ATP 3-21.8 Table D-2 |
+| **Javelin** | Missile | 2,000 m (M98A1 CLU); 2,500+ m (M98A2 CLU, ATP 3-21.8) | — | Minimum engagement: **top attack 150 m, direct attack 65 m** | **TC 3-22.37 Table 1-1** (2,000 m, both minimums); FM 3-21.8 Table B-2; ATP 3-21.8 Table D-2 (M98A2 range) |
 
-Javelin flight time is about **14 s at 2,000 m**, and it can be fired from inside a room of at least 15 × 12 × 7 ft.
+Javelin flight time is about **14 s at 2,000 m**, and it can be fired from inside a room of at least 15 × 12 × 7 ft (TC 3-22.37 Table 1-1, p. 1-3; checked against the manual 14 Dec 2026).
+
+**Javelin timing and modes (TC 3-22.37):**
+- **Top attack is the default** when the seeker is activated (p. 1-17). **Direct attack can only be selected after seeker cooldown and before lock-on** (p. 1-18). Use direct attack for a target under cover, where top attack would hit the overhead structure.
+- **Seeker cooldown takes about 10 s** (pp. 4-2, 4-19). The **battery coolant unit (BCU) gives 4 minutes** of seeker time, is single-use and can't be recharged (p. 1-12). Start the seeker only when you are ready to engage.
+- The CLU's **night vision sight takes 2.5 to 3.5 minutes to cool down** (pp. 4-2, 4-19). At night, power the CLU up before you need it.
 
 **Column note:** ATP 3-21.8's Table D-1 lost its column headers in extraction. I matched columns by caliber, weight and velocity against FM 3-21.8 Table B-1, which kept its headers. The AT4-CS figures (17.0 lb, 225 m/s, 300 m, 10 m arming) are the second 84 mm column. Confirm this against the PDF page before you rely on it.
 
@@ -233,7 +238,7 @@ ACE3's overpressure framework applies damage in a cone behind the launcher. Its 
 | M136 AT4 | 10 m | 50° | 100 m, 90° fan (TM 3-23.25) | ACE3 is **10× shorter** |
 | M3 MAAWS | 15 m | 70° | Not in the set (needs TC 3-22.84) | — |
 | SMAW | default 10 m | 45° | Not in the set | — |
-| Javelin | 8 m (inherits vanilla Titan) | 40° | 25 m, 60° cone; caution to 100 m (FM 3-21.8) | ACE3 is about 3× shorter on the danger zone |
+| Javelin | 8 m (inherits vanilla Titan) | 40° | 25 m, 60° cone; caution to 100 m (TC 3-22.37 Table 1-1, Fig A-1; also FM 3-21.8) | ACE3 is about 3× shorter on the danger zone |
 | Stinger | 6 m | 40° | Not in the set | — |
 | RPG-7 | default 10 m | 40° | Not in the WEG | — |
 | RPG-26 | 10 m | 50° | — | — |
@@ -241,6 +246,22 @@ ACE3's overpressure framework applies damage in a cone behind the launcher. Its 
 | Igla | 6 m | 40° | — | — |
 
 *(Analysis)*: ACE3 only models the zone where the blast hurts you; the manual figures are the full safety area. Plan your position on the manual numbers (§4). In game, anyone inside ACE3's cone takes damage, so a squadmate 15 m behind an AT4 is unhurt in ACE3 but would be inside the real 100 m danger area.
+
+### 11.2 Javelin in Arma against TC 3-22.37
+
+From ACE3 source (`addons/javelin`, `addons/missileguidance`, master, 14 Dec 2026):
+
+| Item | TC 3-22.37 | ACE3 | Note |
+|---|---|---|---|
+| Which launcher | M98A1 CLU + round | ACE's Javelin sight and guidance apply to the **vanilla Titan** launchers (for example `launch_B_Titan_short_F`) | For **RHS `rhs_weap_fgm148`**, ACE's RHS compat only adjusts the warhead penetrator (`rhs_ammo_M_fgm148_AT_penetrator`). Lock and guidance are RHS's own, which I couldn't inspect. Test it in game |
+| Modes | Top attack (default), direct attack | Fire modes `Single` = direct (`JAV_DIR`), `TopDown` = top attack (`JAV_TOP`) | Check which mode comes up first and switch to top attack yourself |
+| Lock | After about 10 s seeker cooldown | No cooldown; lock needs at least **3 s** on target | |
+| Seeker time | 4 min per BCU | No limit | |
+| Range | 2,000 m max effective (M98A1) | Lock search out to **2,500 m** | Matches the M98A2 figure, not the M98A1 |
+| Minimum range | 150 m top, 65 m direct | Not enforced (`seekerMinRange = 0`) | |
+| Backblast | 25 m / 60° cone, caution to 100 m | 8 m, 40° each side | See §11.1 |
+
+**House rules to close the gap (Analysis):** count about 10 s from seeker on before you take a lock; treat the seeker as dead 4 minutes after you switch it on unless you fire; don't engage inside 150 m in top attack or 65 m in direct; keep the real 25 m / 100 m backblast area clear behind you, not ACE's 8 m.
 
 **(Analysis) Where Arma differs:**
 - **Ranges:** the TM numbers are for hitting reliably. Arma lets you hit further with the right optic and a still target. Use the TM numbers for planning, not Arma's maximum.
@@ -255,7 +276,8 @@ All approved for public release unless noted. Distribution-limited sources are n
 | Source | Used for |
 |---|---|
 | FM 3-22.9, Rifle Marksmanship M16-/M4-Series (2003), Table 2-1 | M4, M16A4 |
-| FM 3-21.8, The Infantry Rifle Platoon and Squad (28 Mar 2007), Tables A-1, A-2, B-1, B-2 | Machine guns, SLMs, Javelin |
+| TC 3-22.37, Javelin — Close Combat Missile System, Medium (13 Aug 2013), Table 1-1, pp. 1-12 to 1-18, 4-2, 4-19, Fig A-1 | Javelin ranges, modes, timing, backblast (primary source) |
+| FM 3-21.8, The Infantry Rifle Platoon and Squad (28 Mar 2007), Tables A-1, A-2, B-1, B-2 | Machine guns, SLMs, Javelin cross-check |
 | ATP 3-21.8, Infantry Platoon and Squad (appendix D), Tables D-1, D-2 | SLM and Javelin cross-check |
 | ATP 3-21.9, Stryker Infantry Rifle Platoon and Squad (24 Jun 2025) | Squad organization |
 | TC 3-22.240, Medium Machine Gun (28 Apr 2017), Tables 1-2, 2-1 | M240, weapons control status, overmatch |
@@ -267,7 +289,7 @@ All approved for public release unless noted. Distribution-limited sources are n
 | TC 3-23.30, Grenades and Pyrotechnic Signals (22 Nov 2013) | M67, M18, star parachutes |
 | FM 20-32, Mine/Countermine Operations (with C1–C4) | Claymore |
 | Worldwide Equipment Guide 2015, Vol 1 Ground Systems (TRADOC G-2) | All red weapons and squad notes |
-| ACE3 source (github.com/acemod/ACE3, master, cloned 13 Dec 2026): `compat_rhs_usf3`, `compat_rhs_afrf3`, `overpressure`, overpressure framework wiki | Class names, in-game backblast values |
+| ACE3 source (github.com/acemod/ACE3, master, cloned 13 Dec 2026): `compat_rhs_usf3`, `compat_rhs_afrf3`, `overpressure`, overpressure framework wiki; `javelin` and `missileguidance` (14 Dec 2026) | Class names, in-game backblast values, Javelin lock and modes |
 | TC 7-100.2, Opposing Force Tactics (2011) | Marksman role |
 
 **Distribution C, not quoted here** (private repo only if used): TM 9-1005-313-10 (M240), TM 9-1005-347-10 (M2A1), TM 9-1005-319-10 (M16/M4, 2010). **Commercial, cross-check only:** THULS leader's handbook.
