@@ -20,6 +20,10 @@ A DCS pilot flies CAS for Arma players: his jet, weapons and the JTAC's laser ar
 | Replay / synthetic attack tool | **Done and tested** |
 | Randomized kill house (generator, scorer, adaptive difficulty) | **Python done and tested**; SQF linted, not run in game: see `arma/killhouse/README.md` |
 | Terrain box (Gori, Caucasus) | Origin chosen (provisional), terrain not built |
+| Bivouac progression (tiered gear unlocks, MQ-9 parts → ISR) | **Python tests pass**; SQF not run in game: see `arma/progression/README.md` |
+| Weapon map | RHS USAF first, vanilla backups; GBU-31, Mk-84, CBU-87/97 still TBD (Mk-82 fallback) |
+| Mod presets (Launcher) | Done: `docs/Arma Preset - Shared.html` (52) and `- Client Only.html` (3), ~116 GB, no DLC; see `docs/MODLIST.md` |
+| ACRE2 and HOTAS guides | Done: `docs/ACRE2 Setup for the JTAC.md`, `docs/HOTAS Setup - TFlight HOTAS X.md` |
 
 ## Training set
 
@@ -50,6 +54,7 @@ arma/
   bridge/bridge_init.sqf      Arma side: impacts, gun, laser/IR/smoke out, shadow jet, proxy jet, [BRG] log
   scenario/                   self-running scenarios (see its README)
   killhouse/                  randomized kill house: kh_run.sqf builds it, logs [KH] lines (see its README)
+  progression/                Bivouac unlocks: gear tiers, MQ-9 parts, saved to your profile (see its README)
   ops_graphics_markers.sqf    kill box and TRPs on the Arma map
 tools/                        Python 3.8+, standard library only
   bridge_transform.py, calibrate.py      transform and calibration
@@ -60,7 +65,7 @@ tools/                        Python 3.8+, standard library only
   killhouse_score.py          kill house score, floor-plan debrief, skill trend
   replay.py                   record / replay / synthetic CAS pass without DCS
   test_*.py                   Python tests
-docs/                         ops graphics doc, CSV, sketch
+docs/                         ops graphics, mod presets + MODLIST, ACRE2 and HOTAS guides
 missions/out/                 generated scenarios (one folder each)
 missions/killhouse/           generated kill houses (one folder each)
 scores/history.csv            created by score.py
@@ -76,7 +81,7 @@ Python (no installs needed; installing `pyproj` adds an extra check; `lupa` is n
 
 ```
 cd tools
-python3 -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse -v
+python3 -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression -v
 cd ../dcs/tests
 python3 -m unittest test_lua -v
 ```

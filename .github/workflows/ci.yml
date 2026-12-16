@@ -18,7 +18,7 @@ jobs:
         run: pip install lupa pyproj
       - name: Python tools
         working-directory: tools
-        run: python -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse -v
+        run: python -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression -v
       - name: DCS Lua against the stubbed DCS API
         working-directory: dcs/tests
         run: python -m unittest test_lua -v
