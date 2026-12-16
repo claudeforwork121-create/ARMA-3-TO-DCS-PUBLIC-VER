@@ -24,6 +24,7 @@ A DCS pilot flies CAS for Arma players: his jet, weapons and the JTAC's laser ar
 | Weapon map | RHS USAF first, vanilla backups; GBU-31, Mk-84, CBU-87/97 still TBD (Mk-82 fallback) |
 | Mod presets (Launcher) | Done: `docs/Arma Preset - Shared.html` (52) and `- Client Only.html` (3), ~116 GB, no DLC; see `docs/MODLIST.md` |
 | ACRE2 and HOTAS guides | Done: `docs/ACRE2 Setup for the JTAC.md`, `docs/HOTAS Setup - TFlight HOTAS X.md` |
+| AI CAS pilot + ISR drone (voice, Arma AI) | Design v0.1: `AI CAS Pilot Design.md`; no code yet |
 
 ## Training set
 
