@@ -25,6 +25,7 @@ A DCS pilot flies CAS for Arma players: his jet, weapons and the JTAC's laser ar
 | Mod presets (Launcher) | Done: `docs/Arma Preset - Shared.html` (52) and `- Client Only.html` (3), ~116 GB, no DLC; see `docs/MODLIST.md` |
 | ACRE2 and HOTAS guides | Done: `docs/ACRE2 Setup for the JTAC.md`, `docs/HOTAS Setup - TFlight HOTAS X.md` |
 | AI CAS pilot + ISR drone (voice, Arma AI) | Design v0.1: `AI CAS Pilot Design.md`; no code yet |
+| Long campaign (Antistasi Ultimate extension, Chernarus 2020) | Design v0.1: `Campaign Design - Operation Long Haul.md`; no code yet |
 
 ## Training set
 
