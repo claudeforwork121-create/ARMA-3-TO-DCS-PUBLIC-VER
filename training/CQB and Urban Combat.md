@@ -380,7 +380,7 @@ Sometimes the best OP is a building. The rules (adapted from FM 3-06.11's defens
 
 ## 20. Two-man commands (*Analysis*)
 
-Short and loud, on TFAR short-range or in direct voice.
+Short and loud, on the ACRE2 PRC-343 or in direct voice.
 
 | Command | Meaning |
 |---|---|

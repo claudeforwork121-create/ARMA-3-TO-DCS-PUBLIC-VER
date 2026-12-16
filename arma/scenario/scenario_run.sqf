@@ -427,6 +427,19 @@ SCN_fnc_end = {
         ["jtac_alive", alive SCN_jtac]
     ]] call SCN_fnc_log;
     [format ["Scenario over (%1). Save the RPT and run tools/score.py.", _why]] remoteExec ["hint", 0];
+    // Bivouac progression (arma/progression): JTAC alive, no friendly or civilian dead, 75% of targets destroyed.
+    // score.py grades safety (clearance, ABORT, danger close) after the fact: if it fails you, run PROG_fnc_revokeLast.
+    if (!isNil "PROG_fnc_missionEnd") then {
+        private _tDead = ["target", false] call _count; private _tAlive = ["target", true] call _count;
+        private _iDead = ["target_inf", false] call _count; private _iAlive = ["target_inf", true] call _count;
+        private _tot = _tDead + _tAlive + _iDead + _iAlive;
+        private _frac = 1;
+        if (_tot > 0) then { _frac = (_tDead + _iDead) / _tot; };
+        private _civ = ["civilian", false] call _count; private _fr = ["friendly", false] call _count;
+        private _ok = alive SCN_jtac && _civ == 0 && _fr == 0 && _frac >= 0.75;
+        private _msg = ["", format ["JTAC alive: %1, civilians dead: %2, friendlies dead: %3, targets destroyed: %4 percent", alive SCN_jtac, _civ, _fr, round (_frac * 100)]] select !_ok;
+        [["cas"], _ok, _msg] call PROG_fnc_missionEnd;
+    };
 };
 
 // ------------------------------------------------------------------ start

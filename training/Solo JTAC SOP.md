@@ -1,6 +1,6 @@
 # Solo JTAC SOP
 
-*Volume 8 of the Arma 3 fires set. The full procedure for one person on the ground in Arma 3 (ACE3, TFAR) controlling one A-10 flown in DCS through the bridge. Written 12 Dec 2026.*
+*Volume 8 of the Arma 3 fires set. The full procedure for one person on the ground in Arma 3 (ACE3, ACRE2; switched from TFAR 15 Dec 2026) controlling one A-10 flown in DCS through the bridge. Written 12 Dec 2026.*
 
 **Nothing here is simplified.** You run the full JP 3-09.3 sequence (JTAC Handbook §7) with no TACP, no JFO and no ops center. This SOP shows how one person fits it all in. Doctrine references point to Volumes 1–3; the one-man arrangement itself is **Analysis**.
 
@@ -18,24 +18,24 @@
 
 ## 1. Communications plan
 
-The pilot is in DCS, so he can't hear TFAR. Voice between you runs on **Discord** (decided 12 Dec 2026).
+The pilot is in DCS, so he can't hear ACRE2. Voice between you runs on **Discord** (decided 12 Dec 2026).
 
 | Net | Medium | Who | Use |
 |---|---|---|---|
 | **TAD** (JTAC ↔ aircraft) | **Discord voice channel**, push-to-talk on its own key | You, pilot | Terminal attack control **only**. Brevity only |
-| **Ground** | TFAR short-range | You, second troop | Movement, security |
-| **Fires** (if mortars or artillery are scripted) | TFAR long-range, separate channel | You | Call for fire to the scripted battery |
+| **Ground** | ACRE2 AN/PRC-343 | You, second troop | Movement, security |
+| **Fires** (if mortars or artillery are scripted) | ACRE2 AN/PRC-152 or PRC-117F, separate channel | You | Call for fire to the scripted battery |
 | **Guard** | Agreed code word on the Discord channel ("GUARD, GUARD") | Either | Emergencies: shot down, JTAC down, abort-everything |
 
 **Discord setup:**
 - One voice channel just for TAD (e.g. `#tad`). Nobody else joins it during a mission.
 - **Push-to-talk only**, no voice activity, so game noise and ground chatter don't key the net.
 - Turn off Discord's noise suppression if it clips radio-style short calls; test a full 9-line once.
-- TFAR still needs **TeamSpeak** for in-game radio voice with your second troop. When he's there you run both: TeamSpeak/TFAR for ground, Discord for the pilot. Solo, TeamSpeak is optional.
+- ACRE2 still needs **TeamSpeak** (with the ACRE2 plugin) for in-game radio voice with your second troop. When he's there you run both: TeamSpeak/ACRE2 for ground, Discord for the pilot. Solo, TeamSpeak is optional. Setup: `docs/ACRE2 Setup for the JTAC.md`.
 
 **Rules:**
-- **Put Discord TAD on a different push-to-talk key** from TFAR so you never send a 9-line into the game world or a ground call to the pilot.
-- **Realism option (house rule):** only transmit on TAD while you have a TFAR long-range radio on your back and switched on. If the radio's destroyed or you've dropped your pack, you're NORDO to the aircraft.
+- **Put Discord TAD on a different push-to-talk key** from every ACRE2 transmit key so you never send a 9-line into the game world or a ground call to the pilot.
+- **Realism option (house rule):** only transmit on TAD while you have an ACRE2 PRC-117F or PRC-152 on you and switched on. If the radio's destroyed or you've dropped your pack, you're NORDO to the aircraft.
 - **Loss of comms:** the pilot holds at the last holding point until **bingo** or until you come back. No attacks without clearance. Ever.
 - **Abort code / authentication:** agree a two-letter challenge-and-reply set before each mission and write it on your kneeboard.
 
@@ -61,7 +61,7 @@ The pilot is in DCS, so he can't hear TFAR. Voice between you runs on **Discord*
 - Water. Keep the total load low enough to sprint (Volume 7 §3.2).
 
 ### 2.3 Pre-combat checks (before stepping off)
-- [ ] Discord TAD push-to-talk tested with the pilot; TFAR keys tested if your second troop is on.
+- [ ] Discord TAD push-to-talk tested with the pilot; ACRE2 keys tested if your second troop is on.
 - [ ] Laser code set on the designator and briefed to the pilot.
 - [ ] Own start grid, OP grids and fallback grid on the kneeboard.
 - [ ] Abort code and authentication table.

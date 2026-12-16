@@ -46,6 +46,7 @@ if (!isNil "KH_actions") then { { player removeAction _x } forEach KH_actions; }
 KH_objects = []; KH_units = []; KH_groups = []; KH_actions = [];
 KH_L = _L;
 KH_over = false;
+KH_civHits = 0;
 KH_alert = false;
 
 // ------------------------------------------------------------------ frame
@@ -187,6 +188,7 @@ KH_roamers = [];
         _u addEventHandler ["Hit", {
             params ["_unit", "_source", "_damage", "_inst"];
             if (_inst == player || _source == player) then {
+                KH_civHits = KH_civHits + 1;
                 ["CIVHIT", [["id", _unit getVariable "kh_id"]] + ([_unit] call KH_fnc_xy)] call KH_fnc_log;
             };
         }];
@@ -213,6 +215,12 @@ KH_fnc_end = {
     private _alive = { alive _x } count KH_hostiles;
     ["END", [["reason", _reason], ["hostiles_alive", _alive]]] call KH_fnc_log;
     hint format ["Kill house over: %1\nScore it with tools/killhouse_score.py", _reason];
+    // Bivouac progression (arma/progression): one reward for a clean clear
+    if (!isNil "PROG_fnc_missionEnd") then {
+        private _ok = _reason != "died" && _alive == 0 && KH_civHits == 0;
+        private _why = ["", format ["died: %1, hostiles left: %2, civilians hit: %3", _reason == "died", _alive, KH_civHits]] select !_ok;
+        [["cqb"], _ok, _why] remoteExec ["PROG_fnc_missionEnd", 2];
+    };
 };
 
 KH_ehHit = player addEventHandler ["Hit", {

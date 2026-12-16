@@ -253,7 +253,7 @@ Decision (12 Dec 2026): in-game only. Use **cTab 1erGTD** (Android device with B
 - **Marks.** The JTAC's laser spot and smoke become cTab markers when the bridge sends them to DCS (§7.2), so the JTAC sees on the tablet what the pilot is being given.
 - **Enemies only once spotted.** No live OPFOR feed. A target appears on the tablet when the JTAC lases it or places a marker.
 - **Performance.** BCE's own notes say its cTab ATAK view can cost 10–20 FPS because of marker rendering. Keep the bridge's own markers few.
-- **Dependency risk.** BCE's Steam Workshop listing may have been pulled. If it's unavailable, plain cTab 1erGTD still covers R7.
+- **Dependency risk.** Checked 15 Dec 2026: BCE is live on the Workshop (updated 4 Dec 2026). If it ever goes, plain cTab 1erGTD still covers R7.
 
 ## 8. Weapon map
 
@@ -273,7 +273,7 @@ Fill the DCS names from the Phase 0 log and the Arma classes from the config vie
 
 Stored in `weapon_map.json`, loaded by the DLL.
 
-**Candidate lists (14 Dec 2026).** An `arma` value can list several classes split by `|`, for example `rhs_ammo_PGU13B_HE|rhs_ammo_30x173mm_GAU8_mixed|1000Rnd_Gatling_30mm_Plane_CAS_01_F`. The server SQF (`bridge_fnc_resolveAmmo`) uses the first one that exists in the loaded mods. A magazine name stands in for its ammo class, and nothing found means the fallback plus one `AMMO_MISSING` log line. Mod choice: **RHS USAF** first, because the group already runs RHS and Firewill's weapon pack has been pulled from the Workshop. Vanilla A-164 Wipeout names come second. Only confirmed names are used: the RHS gun classes (ACE3 compat configs, RHS tracker) and the Wipeout magazines. GBU-31/Mk-84 and the CBUs stay TBD until the Volume 4 dump script runs in game.
+**Candidate lists (14 Dec 2026).** An `arma` value can list several classes split by `|`, for example `rhs_ammo_PGU13B_HE|rhs_ammo_30x173mm_GAU8_mixed|1000Rnd_Gatling_30mm_Plane_CAS_01_F`. The server SQF (`bridge_fnc_resolveAmmo`) uses the first one that exists in the loaded mods. A magazine name stands in for its ammo class, and nothing found means the fallback plus one `AMMO_MISSING` log line. Mod choice: **RHS USAF** first, because the group already runs RHS and Firewill's weapon pack (FIR AWS) is a 1.5 GB second weapon system (its page still loads, last updated May 2025, but Volume 4 noted a Steam guidelines banner on it). Vanilla A-164 Wipeout names come second. Only confirmed names are used: the RHS gun classes (ACE3 compat configs, RHS tracker) and the Wipeout magazines. GBU-31/Mk-84 and the CBUs stay TBD until the Volume 4 dump script runs in game.
 
 ---
 

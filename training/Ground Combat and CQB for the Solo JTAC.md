@@ -1,6 +1,6 @@
 # Ground Combat and CQB for the Solo JTAC
 
-*Volume 7 of the Arma 3 fires set. Written 12 Dec 2026 for one person on the ground (usually alone, sometimes with one other troop) in Arma 3 with ACE3 and TFAR, controlling one DCS A-10. §6, §7 and §8.3 re-checked on 13 Dec 2026 against the full text of TC 3-21.76 Ranger Handbook (19 Sep 2025); changes are marked **[13 Dec]**.*
+*Volume 7 of the Arma 3 fires set. Written 12 Dec 2026 for one person on the ground (usually alone, sometimes with one other troop) in Arma 3 with ACE3 and ACRE2 (TFAR until 15 Dec 2026), controlling one DCS A-10. §6, §7 and §8.3 re-checked on 13 Dec 2026 against the full text of TC 3-21.76 Ranger Handbook (19 Sep 2025); changes are marked **[13 Dec]**.*
 
 **What this is.** The infantry basics you need to stay alive long enough to control air. It's built from public, approved-for-release US Army training manuals (listed at the end) and adapted for Arma. Anything that's my own adaptation for a one-man team or for the game is marked **Analysis**.
 
