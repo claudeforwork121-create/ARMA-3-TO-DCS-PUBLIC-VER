@@ -19,6 +19,9 @@ jobs:
       - name: Python tools
         working-directory: tools
         run: python -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression -v
+      - name: Voice service (parser and pilot brain)
+        working-directory: voice
+        run: python -m unittest discover tests -v
       - name: DCS Lua against the stubbed DCS API
         working-directory: dcs/tests
         run: python -m unittest test_lua -v

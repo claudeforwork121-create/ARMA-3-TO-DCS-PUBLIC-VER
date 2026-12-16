@@ -24,8 +24,8 @@ A DCS pilot flies CAS for Arma players: his jet, weapons and the JTAC's laser ar
 | Weapon map | RHS USAF first, vanilla backups; GBU-31, Mk-84, CBU-87/97 still TBD (Mk-82 fallback) |
 | Mod presets (Launcher) | Done: `docs/Arma Preset - Shared.html` (52) and `- Client Only.html` (3), ~116 GB, no DLC; see `docs/MODLIST.md` |
 | ACRE2 and HOTAS guides | Done: `docs/ACRE2 Setup for the JTAC.md`, `docs/HOTAS Setup - TFlight HOTAS X.md` |
-| AI CAS pilot + ISR drone (voice, Arma AI) | Design v0.1: `AI CAS Pilot Design.md`; no code yet |
-| Long campaign (Antistasi Ultimate extension, Chernarus 2020) | Design v0.1: `Campaign Design - Operation Long Haul.md`; no code yet |
+| AI CAS pilot + ISR drone (voice, Arma AI) | Design v0.1: `AI CAS Pilot Design.md`. **Parser and pilot brain done and tested** (`voice/`, text mode runs); live audio not run; Arma side not written |
+| Long campaign (Antistasi Ultimate extension, Chernarus 2020) | Design v0.1: `Campaign Design - Operation Long Haul.md`. Survivability settings in `arma/campaign/cba_settings.sqf` (not run) |
 
 ## Training set
 
@@ -72,7 +72,8 @@ missions/out/                 generated scenarios (one folder each)
 missions/killhouse/           generated kill houses (one folder each)
 scores/history.csv            created by score.py
 scores/killhouse_history.csv  created by killhouse_score.py
-phase0/                       the seven Phase 0 tests
+voice/                        AI CAS pilot: parser, pilot brain, voice service (see its README)
+phase0/                       the Phase 0 tests
 ```
 
 ## Running the tests (Mac or PC)
@@ -86,6 +87,8 @@ cd tools
 python3 -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression -v
 cd ../dcs/tests
 python3 -m unittest test_lua -v
+cd ../../voice
+python3 -m unittest discover tests -v
 ```
 
 Rust (install from rustup.rs first):
