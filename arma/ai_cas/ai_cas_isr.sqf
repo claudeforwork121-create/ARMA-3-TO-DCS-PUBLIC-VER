@@ -143,7 +143,7 @@ isr_fnc_onTask = {
         };
         case "track": {
             private _p = if (isr_point isEqualTo []) then { [_h] call isr_fnc_posFrom } else { ASLToAGL isr_point };
-            private _near = (_p nearEntities [["Man", "LandVehicle"], isr_cfg get "track_radius"]) select { alive _x && side group _x != (aicas_cfg get "side") };
+            private _near = (_p nearEntities [["Man", "LandVehicle"], isr_cfg get "track_radius"]) select { alive _x && ((call aicas_fnc_side) getFriend (side group _x)) < 0.6 };
             if (_near isEqualTo []) exitWith { ["no_track", []] call isr_fnc_send };
             private _o = _near select 0;
             isr_uav lockCameraTo [_o, [0], true];
@@ -170,7 +170,7 @@ isr_fnc_onTask = {
             private _r = isr_cfg get "bda_radius";
             private _deadV = { !alive _x } count (nearestObjects [_p, ["LandVehicle", "StaticWeapon"], _r]);
             private _deadM = { !alive _x && { _x distance2D _p < _r } } count allDeadMen;
-            private _alive = { alive _x && side group _x != (aicas_cfg get "side") } count (_p nearEntities [["Man", "LandVehicle"], _r]);
+            private _alive = { alive _x && ((call aicas_fnc_side) getFriend (side group _x)) < 0.6 } count (_p nearEntities [["Man", "LandVehicle"], _r]);
             ["bda", [["vehicles_destroyed", _deadV], ["dead", _deadM], ["enemy_moving", _alive]]] call isr_fnc_send;
         };
         case "rtb": {

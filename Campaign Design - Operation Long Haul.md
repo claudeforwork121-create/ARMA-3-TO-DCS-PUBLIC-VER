@@ -1,6 +1,6 @@
 # Campaign Design: Antistasi-Style Long Campaign
 
-Version 0.1, 16 Dec 2026. Core written 16 Dec 2026 (`arma/campaign/`), not yet run in game. Working name: **Operation Long Haul** (rename it whenever you like).
+Version 0.1, 16 Dec 2026. Written 17 Dec 2026 (`arma/campaign/`: core, 15 operations, flags; `mod/` for Antistasi), not yet run in game. Working name: **Operation Long Haul** (rename it whenever you like).
 
 ## 1. What it is
 

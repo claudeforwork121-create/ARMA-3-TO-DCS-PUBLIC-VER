@@ -83,3 +83,30 @@ jobs:
           name: bridge-dll-windows
           path: out/
           retention-days: 90
+
+  mod:
+    name: Build @long_haul mod (HEMTT)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the scripts into the addon
+        run: |
+          for d in ai_cas campaign progression; do
+            rm -rf "mod/addons/main/$d"
+            cp -r "arma/$d" "mod/addons/main/$d"
+            find "mod/addons/main/$d" -name '*.md' -delete
+          done
+      - uses: arma-actions/hemtt@v1
+      - name: Build
+        working-directory: mod
+        run: hemtt build
+      - name: Package @long_haul
+        run: |
+          mkdir -p out/@long_haul/addons
+          cp mod/.hemttout/build/addons/*.pbo out/@long_haul/addons/
+          cp mod/mod.cpp out/@long_haul/
+          ls -R out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: long-haul-mod
+          path: out/

@@ -1,0 +1,6 @@
+name = "Operation Long Haul"
+author = "Charles Lorimer"
+prefix = "lh"
+
+[files]
+include = ["mod.cpp", "README.md"]

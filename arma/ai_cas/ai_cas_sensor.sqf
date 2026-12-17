@@ -63,7 +63,7 @@ aicas_fnc_candidates = {
     // things a JTAC would talk a pilot onto, near the crosshairs, closest first (not our side)
     private _c = ASLToAGL aicas_sensor;
     private _list = (_c nearEntities [["Car", "Tank", "StaticWeapon", "Man"], 120]) select {
-        alive _x && { side group _x != (aicas_cfg get "side") } && { !(_x in (crew aicas_plane)) }
+        alive _x && { ((call aicas_fnc_side) getFriend (side group _x)) < 0.6 } && { !(_x in (crew aicas_plane)) }
     };
     // a crew inside a vehicle is the vehicle
     _list = _list select { isNull objectParent _x };

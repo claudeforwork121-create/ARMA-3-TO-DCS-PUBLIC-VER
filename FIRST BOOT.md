@@ -78,7 +78,8 @@ python service.py --text --isr
 2. Phase 0 tests 9–14 for the AI pilot (`AI CAS Pilot Design.md` section 11).
 3. Kill house (`arma/killhouse/README.md`).
 4. Replays: Drewski Replay Tools → **Mission recorder** → `firstboot\mission.sqm` → **Install recorder**. Play, then **Replay converter** on the RPT.
-5. Campaign: `arma/campaign/README.md` checks: haul one crate, request one vehicle, `["op1"] call camp_fnc_completeOp;`.
+5. Campaign in Eden (`arma/campaign/README.md`): haul one crate, request one vehicle, start "Establish the FOB" from the box and clear it.
+6. **The real thing, Antistasi Ultimate:** download **long-haul-mod** from the same Actions run, add `@long_haul` as a local mod, and follow `mod/README.md` (lobby settings, HQ, then "Establish Main here").
 
 ## Known gaps (not fixable before the PC is back)
 
@@ -86,6 +87,4 @@ python service.py --text --isr
 |---|---|---|
 | Arma terrain for the DCS Gori box | PMC Georgia Tskhinvali is the pick (`docs/Georgia Terrain.md`); it needs downloading by torrent, checking that it covers Gori, and calibrating | Until then, DCS bombs land at the right coordinates on different ground |
 | `weapon_map.json`: GBU-31, Mk-84, CBUs | Need the in-game class dump | Those use the Mk-82 fallback and log `AMMO_MISSING` |
-| Antistasi Ultimate hooks | Variable names unverified | Campaign runs standalone; territory set by hand |
-| Mainline operations as scripted missions | Not written | Complete them with `camp_fnc_completeOp` |
 | Anything marked **VERIFY** | Needs the game | The self-test or the first-run checks catch it |

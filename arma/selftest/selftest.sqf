@@ -130,12 +130,25 @@ if (_jet == "") then { ["FAIL", "AI CAS aircraft", "no A-10 and no vanilla Wipeo
     };
 } forEach [["scenario\scenario_classes.sqf", "scenario"], ["killhouse\kh_classes.sqf", "kill house"]];
 
+// campaign operation classes (needs camp_ops.sqf loaded: run the self-test after the campaign starts)
+if (!isNil "camp_fnc_roleClass") then {
+    {
+        private _c = [_x] call camp_fnc_roleClass;
+        if (_c == "") then { ["FAIL", "op class " + _x, "nothing found; edit camp_fnc_roleClass"] call _add } else {
+            ["PASS", "op class " + _x, _c] call _add;
+            if (isClass (configFile >> "CfgVehicles" >> _c)) then { [_c, "op class " + _x] call _dlcCheck };
+        };
+    } forEach ["truck", "ammo", "car", "apc", "ifv", "tank", "aa", "staticaa", "mg", "at", "radar", "officer", "captive", "intel", "radio"];
+    private _inf = [8] call camp_fnc_infantryGroup;
+    [["FAIL", "PASS"] select (count _inf > 0), "op infantry", _inf joinString ", "] call _add;
+};
+
 // ------------------------------------------------------------ 4. mission files and compile check
 private _scripts = [
     "bridge\bridge_init.sqf", "ai_cas\ai_cas_init.sqf", "ai_cas\ai_cas_sensor.sqf", "ai_cas\ai_cas_view.sqf", "ai_cas\ai_cas_isr.sqf",
     "progression\prog_init.sqf", "progression\prog_catalog.sqf",
     "scenario\scenario_run.sqf", "killhouse\kh_run.sqf", "killhouse\kh_layout.sqf",
-    "campaign\camp_init.sqf", "ops_graphics_markers.sqf", "bellum\init.sqf"
+    "campaign\camp_init.sqf", "campaign\camp_ops.sqf", "campaign\camp_flags.sqf", "ops_graphics_markers.sqf", "bellum\init.sqf"
 ];
 private _found = 0;
 {

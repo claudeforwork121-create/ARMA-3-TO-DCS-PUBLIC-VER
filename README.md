@@ -29,7 +29,7 @@ A DCS pilot flies CAS for Arma players: his jet, weapons and the JTAC's laser ar
 | AI CAS pilot + ISR drone (voice, Arma AI) | **Voice side done and tested** (parser, pilot brain, ISR operator, text mode). **Extension link done and tested** (UDP 49510/49511). **Arma side written** (`arma/ai_cas/`), linted, not run in game. Live audio not run |
 | AI CAS debrief | **Done and tested** (`tools/cas_score.py`) |
 | First-boot self-test | **Written** (`arma/selftest/`, `pc_setup.ps1 -SelfTest`); see `FIRST BOOT.md` |
-| Long campaign (Operation Long Haul) | Core written (`arma/campaign/camp_init.sqf`: Main/FOB, logistics, ops board, CAS/ISR gating), not run. Mainline ops not scripted; Antistasi hooks unverified |
+| Long campaign (Operation Long Haul) | Written, not run in game: Main/FOB, logistics, all 15 operations, flag unlocks, CAS/ISR gating (`arma/campaign/`). Antistasi hooks checked against its source. Runs inside Antistasi via the **@long_haul** mod (`mod/`, built by CI) |
 | Replay | Drewski Replay Mod chosen (campaign design section 7) |
 
 ## Training set
@@ -81,7 +81,8 @@ scores/killhouse_history.csv  created by killhouse_score.py
 voice/                        AI CAS pilot: parser, pilot brain, ISR operator, voice service (see its README)
 arma/ai_cas/                  AI CAS pilot and ISR drone, Arma side (see its README)
 arma/selftest/                first-boot PASS / WARN / FAIL check
-arma/campaign/                Operation Long Haul core + survivability settings (see its README)
+arma/campaign/                Operation Long Haul: core, 15 operations, flag unlocks, survivability settings (see its README)
+mod/                          @long_haul: packs the scripts as a mod that starts itself inside Antistasi Ultimate (see its README)
 phase0/                       the Phase 0 tests
 ```
 

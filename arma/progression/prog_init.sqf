@@ -10,7 +10,8 @@
 */
 #define PROG_KEY "CPL_PROG_v2"
 
-PROG_cat = call compile preprocessFileLineNumbers "progression\prog_catalog.sqf";
+if (isNil "LH_root") then { LH_root = "" };   // "" in a mission folder; "\lh\main\" from the @long_haul mod
+PROG_cat = call compile preprocessFileLineNumbers (LH_root + "progression\prog_catalog.sqf");
 if (isNil "PROG_objectives") then { PROG_objectives = []; };
 PROG_isrLeft = PROG_cat get "isr_per_mission";
 

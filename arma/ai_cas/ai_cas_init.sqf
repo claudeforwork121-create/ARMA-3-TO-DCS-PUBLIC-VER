@@ -24,6 +24,7 @@
     UNTESTED IN GAME (written while the PC was away). First-run checks: ai_cas/README.md.
 */
 if (!isServer) exitWith {};
+if (isNil "LH_root") then { LH_root = "" };   // "" in a mission folder; "\lh\main\" from the @long_haul mod
 
 if (isNil "aicas_cfg") then {
     aicas_cfg = createHashMapFromArray [
@@ -58,6 +59,8 @@ aicas_log = {
 };
 
 // ------------------------------------------------------------ helpers
+// our side: Antistasi's rebels (teamPlayer, independent) when it's running, else aicas_cfg "side"
+aicas_fnc_side = { if (isNil "teamPlayer") then { aicas_cfg get "side" } else { teamPlayer } };
 aicas_fnc_findClass = {
     params ["_cands", ["_root", "CfgVehicles"], ["_kind", "Plane"]];
     private _found = "";
@@ -98,7 +101,7 @@ aicas_fnc_send = {
 
 aicas_fnc_jtac = {
     // the JTAC: first human player on our side, else the first player
-    private _p = allPlayers select { side group _x == (aicas_cfg get "side") && alive _x };
+    private _p = allPlayers select { side group _x == (call aicas_fnc_side) && alive _x };
     if (_p isEqualTo []) then { _p = allPlayers };
     if (_p isEqualTo []) then { objNull } else { _p select 0 }
 };
@@ -184,7 +187,7 @@ aicas_fnc_spawn = {
     private _sp = _hp getPos [aicas_cfg get "spawn_dist", random 360];
     _sp set [2, aicas_cfg get "hold_agl"];
     private _pl = createVehicle [_cls, _sp, [], 0, "FLY"];
-    (aicas_cfg get "side") createVehicleCrew _pl;
+    (call aicas_fnc_side) createVehicleCrew _pl;
     if (isNull driver _pl) then { createVehicleCrew _pl };
     private _g = group driver _pl;
     _g setGroupIdGlobal [aicas_cfg get "callsign"];
@@ -453,7 +456,7 @@ aicas_fnc_onMessage = {
 };
 
 // ------------------------------------------------------------ start
-call compile preprocessFileLineNumbers "ai_cas\ai_cas_sensor.sqf";
+call compile preprocessFileLineNumbers (LH_root + "ai_cas\ai_cas_sensor.sqf");
 aicas_plane = objNull; aicas_state = "OFF"; aicas_cleared = false; aicas_dry = false; aicas_abortRun = false;
 private _ver = "bridge" callExtension "version";
 if (_ver == "") exitWith {

@@ -22,11 +22,14 @@
              [] execVM "campaign\camp_init.sqf";
       4. cba_settings.sqf (survivability) in the mission root.
 
+    Mainline operations: camp_ops.sqf (start them from either box). Flag unlocks: camp_flags.sqf.
+    Inside Antistasi Ultimate this all loads from the @long_haul mod (mod/README.md); no mission edits.
     Debug console: call camp_fnc_board;  ["op2"] call camp_fnc_completeOp;  [25] call camp_fnc_setHeld;
-    Antistasi hooks are marked VERIFY: names come from Antistasi's community code and may differ in Ultimate.
+    Antistasi hooks were checked against Antistasi Ultimate's source (17 Dec 2026). The rest is UNTESTED IN GAME.
     UNTESTED IN GAME.
 */
 #define CAMP_KEY "CPL_CAMP_v1"
+if (isNil "LH_root") then { LH_root = "" };   // "" in a mission folder; "\lh\main\" from the @long_haul mod
 
 if (isNil "camp_cfg") then {
     camp_cfg = createHashMapFromArray [
@@ -79,16 +82,62 @@ camp_fnc_markerPos = {
     { if (_p isEqualTo [] && { getMarkerType _x != "" || { (getMarkerPos _x) distance2D [0,0] > 1 } }) then { _p = getMarkerPos _x } } forEach _names;
     _p
 };
-camp_fnc_main = { ["camp_main"] call camp_fnc_markerPos };
-camp_fnc_fob = { ["camp_fob", "Synd_HQ"] call camp_fnc_markerPos };   // Synd_HQ = Antistasi's HQ marker. VERIFY in Ultimate
+camp_fnc_main = {
+    // a camp_main marker (Eden missions), else the spot you chose in game ("Establish Main here")
+    private _p = ["camp_main"] call camp_fnc_markerPos;
+    if (_p isEqualTo [] && { !isNil "camp_state" }) then { _p = +(camp_state getOrDefault ["main", []]) };
+    _p
+};
+camp_fnc_setMain = {
+    // server
+    params ["_caller"];
+    if ((camp_state getOrDefault ["main", []]) isNotEqualTo [] || { (["camp_main"] call camp_fnc_markerPos) isNotEqualTo [] }) exitWith {};
+    camp_state set ["main", getPosATL _caller];
+    call camp_fnc_save;
+    call camp_fnc_ensureBoxes;
+    ["MAIN_SET", [["x", (getPosATL _caller select 0) toFixed 0], ["y", (getPosATL _caller select 1) toFixed 0]]] call camp_fnc_log;
+    "Main (rear base) established here. Its arsenal holds everything you've unlocked." remoteExec ["hint", 0];
+};
+camp_fnc_ensureBoxes = {
+    // server: makes camp_main_box / camp_fob_box when the mission has none (Antistasi), keeps the FOB box at the HQ
+    private _crate = "B_supplyCrate_F";
+    {
+        _x params ["_var", "_pos"];
+        if (_pos isNotEqualTo []) then {
+            private _b = missionNamespace getVariable [_var, objNull];
+            if (isNull _b) then {
+                private _p = _pos findEmptyPosition [6, 40, _crate];
+                if (_p isEqualTo []) then { _p = _pos getPos [8, 0] };
+                _b = createVehicle [_crate, _p, [], 0, "NONE"];
+                clearItemCargoGlobal _b; clearWeaponCargoGlobal _b; clearMagazineCargoGlobal _b; clearBackpackCargoGlobal _b;
+                _b allowDamage false;
+                _b setVariable ["camp_auto", true, true];
+                missionNamespace setVariable [_var, _b, true];
+                ["BOX", [["var", _var]]] call camp_fnc_log;
+            } else {
+                if (_b getVariable ["camp_auto", false] && { _b distance2D _pos > 300 }) then { _b setPosATL (_pos getPos [8, 0]) };   // Antistasi HQ moved
+            };
+        };
+    } forEach [["camp_fob_box", call camp_fnc_fob], ["camp_main_box", call camp_fnc_main]];
+};
+camp_fnc_fob = { ["camp_fob", "Synd_HQ"] call camp_fnc_markerPos };   // Synd_HQ = Antistasi's HQ marker (checked in Ultimate's source)
+camp_fnc_side = { if (isNil "teamPlayer") then { west } else { teamPlayer } };     // Antistasi rebels are independent
+camp_fnc_enemySide = { if (isNil "Occupants") then { east } else { Occupants } }; // Antistasi occupants are west even with a Russian template
 
 // ------------------------------------------------------------ territory
 camp_fnc_held = {
-    // Antistasi: share of capturable markers owned by the player side. VERIFY variable names in Ultimate.
-    if (!isNil "markersX" && { !isNil "sidesX" } && { !isNil "teamPlayer" }) exitWith {
-        private _all = markersX select { !(_x in ["Synd_HQ"]) };
-        if (_all isEqualTo []) exitWith { camp_state get "held" };
-        round (100 * ({ (sidesX getVariable [_x, sideUnknown]) == teamPlayer } count _all) / count _all)
+    // Antistasi Ultimate: share of the capturable zones the rebels own, weighted (airfields count 3,
+    // military bases 2, outposts / resources / factories / seaports 1; roadblocks and towns don't count).
+    // Names checked against Antistasi Ultimate's source, 17 Dec 2026: airportsX, milbases, outposts,
+    // resourcesX, factories, seaports (fn_initZones.sqf); sidesX getVariable [marker, sideUnknown];
+    // teamPlayer (fn_initVarCommon.sqf).
+    if (!isNil "sidesX" && { !isNil "teamPlayer" } && { !isNil "airportsX" }) exitWith {
+        private _tot = 0; private _own = 0;
+        {
+            _x params ["_list", "_w"];
+            { _tot = _tot + _w; if ((sidesX getVariable [_x, sideUnknown]) == teamPlayer) then { _own = _own + _w } } forEach _list;
+        } forEach [[airportsX, 3], [milbases, 2], [outposts, 1], [resourcesX, 1], [factories, 1], [seaports, 1]];
+        if (_tot == 0) then { camp_state get "held" } else { round (100 * _own / _tot) }
     };
     camp_state get "held"
 };
@@ -102,7 +151,7 @@ camp_fnc_findVeh = {
         if (_f != "") exitWith {};
         if (_x select [0, 3] == "kw:") then {
             private _kw = toLower (_x select [3]);
-            { if (_f == "" && { getNumber (_x >> "scope") == 2 } && { getNumber (_x >> "side") == 1 } && { (configName _x) isKindOf "AllVehicles" }
+            { if (_f == "" && { getNumber (_x >> "scope") == 2 } && { getNumber (_x >> "side") in [1, 2] } && { (configName _x) isKindOf "AllVehicles" }
                   && { ((toLower (getText (_x >> "displayName") + " " + configName _x)) find _kw) >= 0 }) then { _f = configName _x } } forEach ("true" configClasses (configFile >> "CfgVehicles"));
         } else { if (isClass (configFile >> "CfgVehicles" >> _x)) then { _f = _x } };
     } forEach (_spec splitString "|");
@@ -301,30 +350,43 @@ camp_fnc_earnedIn = {
     ((call PROG_fnc_index) select { (_x select 1) == _cat && { (_x select 2) > 0 } && { (_x select 2) <= _lv } }) apply { _x select 0 }
 };
 
-camp_fnc_clientSetup = {
-    waitUntil { !isNil "camp_state" };
-    if (!isNil "camp_main_box") then {
-        if (!isNil "PROG_fnc_setupBox") then { [camp_main_box] call PROG_fnc_setupBox };
-        camp_main_box addAction ["<t color='#ffd27f'>Long Haul: operations board</t>", { call camp_fnc_board }, nil, 1.6, true, true, "", "true", 5];
+camp_fnc_boxActions = {
+    // client: actions on one box (Main or FOB), once per box
+    params ["_box", "_isMain"];
+    if (_isMain) then {
+        if (!isNil "PROG_fnc_setupBox") then { [_box] call PROG_fnc_setupBox };
         if (!isNil "PROG_cat") then {
             {
                 private _cat = _x select 0;
-                camp_main_box addAction [format ["<t color='#9fe870'>Haul to FOB: %1 crate</t>", _x select 1],
+                _box addAction [format ["<t color='#9fe870'>Haul to FOB: %1 crate</t>", _x select 1],
                     { params ["", "", "", "_cat"]; [_cat, [_cat] call camp_fnc_earnedIn] remoteExec ["camp_fnc_requestCrate", 2] },
                     _cat, 1.2, false, true, "", "true", 5];
             } forEach (PROG_cat get "categories");
         };
-        camp_main_box addAction ["<t color='#7fd3ff'>Request a vehicle</t>", {
+        _box addAction ["<t color='#7fd3ff'>Request a vehicle</t>", {
+            params ["_box"];
             private _v = call camp_fnc_unlockedVehicles;
             if (_v isEqualTo []) exitWith { hint "No vehicles unlocked yet. Mainline operations unlock them." };
-            { camp_main_box addAction [format ["   %1", getText (configFile >> "CfgVehicles" >> _x >> "displayName")], { params ["_b", "", "_id", "_cls"]; [_cls] remoteExec ["camp_fnc_requestVehicle", 2]; }, _x, 1.1, false, true, "", "true", 5] } forEach _v;
+            { _box addAction [format ["   %1", getText (configFile >> "CfgVehicles" >> _x >> "displayName")], { params ["", "", "", "_cls"]; [_cls] remoteExec ["camp_fnc_requestVehicle", 2]; }, _x, 1.1, false, true, "", "true", 5] } forEach _v;
             hint "Pick a vehicle from the action menu.";
         }, nil, 1.15, false, true, "", "true", 5];
-    };
-    if (!isNil "camp_fob_box") then {
+    } else {
         call camp_fnc_setupFobBox;
-        camp_fob_box addAction ["<t color='#ffd27f'>Long Haul: operations board</t>", { call camp_fnc_board }, nil, 1.6, true, true, "", "true", 5];
     };
+    _box addAction ["<t color='#ffd27f'>Long Haul: operations board</t>", { call camp_fnc_board }, nil, 1.6, true, true, "", "true", 5];
+    {
+        _x params ["_id", "_name"];
+        _box addAction [format ["<t color='#ff9f7f'>Start operation: %1</t>", _name], { params ["", "", "", "_id"]; [_id] remoteExec ["camp_fnc_startOp", 2] }, _id, 1.5, true, true, "",
+            format ["camp_activeOp == '' && { !('%1' in (camp_state get 'ops')) } && { ((camp_cfg get 'ops') select { !((_x select 0) in (camp_state get 'ops')) } select [0, 3]) findIf { (_x select 0) == '%1' } >= 0 }", _id], 5];
+    } forEach (camp_cfg get "ops");
+    _box addAction ["<t color='#ff5f5f'>Abort the current operation</t>", { remoteExec ["camp_fnc_abortOp", 2] }, nil, 0.2, false, true, "", "camp_activeOp != ''", 5];
+};
+
+camp_fnc_clientSetup = {
+    waitUntil { !isNil "camp_state" };
+    // pick Main in game when the mission has no camp_main marker: drive 4+ km from the FOB and use this
+    player addAction ["<t color='#ffd27f'>Establish Main (rear base) here</t>", { [player] remoteExec ["camp_fnc_setMain", 2] }, nil, 0.3, false, true, "",
+        "(camp_state getOrDefault ['main', []]) isEqualTo [] && { getMarkerType 'camp_main' == '' } && { isNull objectParent player } && { player distance2D (call camp_fnc_fob) > 4000 }"];
     // dying costs the hauled kit you carried
     player addEventHandler ["Killed", {
         params ["_u"];
@@ -333,6 +395,16 @@ camp_fnc_clientSetup = {
         private _lost = (_gear - _std) arrayIntersect (camp_state get "fob_items");
         if (_lost isNotEqualTo []) then { [_lost] remoteExec ["camp_fnc_lostKit", 2] };
     }];
+    // boxes can appear later (Main chosen in game), so keep looking
+    private _done = [];
+    while { true } do {
+        {
+            _x params ["_var", "_isMain"];
+            private _b = missionNamespace getVariable [_var, objNull];
+            if (!isNull _b && { !(_b in _done) }) then { [_b, _isMain] call camp_fnc_boxActions; _done pushBack _b };
+        } forEach [["camp_main_box", true], ["camp_fob_box", false]];
+        sleep 5;
+    };
 };
 
 camp_fnc_lostKit = {
@@ -344,6 +416,9 @@ camp_fnc_lostKit = {
 };
 
 // ------------------------------------------------------------ start
+// operations and flags: every machine needs the functions (actions call them by remoteExec)
+call compile preprocessFileLineNumbers (LH_root + "campaign\camp_ops.sqf");
+call compile preprocessFileLineNumbers (LH_root + "campaign\camp_flags.sqf");
 if (isServer) then {
     camp_state = call camp_fnc_load;
     publicVariable "camp_state";
@@ -355,8 +430,11 @@ if (isServer) then {
             private _p = _fob findEmptyPosition [15, 120, _x];
             if (_p isNotEqualTo []) then { private _v = createVehicle [_x, _p, [], 0, "NONE"]; _v setVariable ["camp_fob", true, true] };
         } forEach (camp_state get "fob_vehicles");
-        private _r = createMarker ["respawn_west", _fob];   // respawn at the FOB
-        _r setMarkerAlpha 0;
+        // respawn at the FOB (Antistasi already has its own HQ respawn, respawn_guerrila)
+        if (isNil "respawnTeamPlayer") then {
+            private _r = createMarker [format ["respawn_%1", ["west", "east", "guerrila", "civilian"] select ([west, east, independent, civilian] find (call camp_fnc_side)) max 0], _fob];
+            _r setMarkerAlpha 0;
+        };
     };
     // the FOB pool forgets vehicles that die after delivery
     addMissionEventHandler ["EntityKilled", {
@@ -366,6 +444,21 @@ if (isServer) then {
             if (_i >= 0) then { (camp_state get "fob_vehicles") deleteAt _i; call camp_fnc_save };
         };
     }];
+    // Antistasi tells us when a zone changes hands (CBA event, checked in Ultimate's source)
+    if (!isNil "CBA_fnc_addEventHandler") then {
+        ["A3A_event_serverMarkerChange", {
+            params ["_marker", "_winner", "_loser"];
+            private _held = call camp_fnc_held;
+            ["ZONE", [["marker", _marker], ["winner", _winner], ["held", _held]]] call camp_fnc_log;
+            private _ready = (camp_cfg get "ops") select { !((_x select 0) in (camp_state get "ops")) && { (_x select 2) <= _held } && { (_x select 2) > camp_lastHeldGate } };
+            if (_ready isNotEqualTo []) then {
+                camp_lastHeldGate = _held;
+                format ["Map held: %1%%. Ready: %2", _held, (_ready apply { _x select 1 }) joinString ", "] remoteExec ["hint", 0];
+            };
+        }] call CBA_fnc_addEventHandler;
+    };
+    camp_lastHeldGate = call camp_fnc_held;
+    [] spawn { while { true } do { call camp_fnc_ensureBoxes; sleep 10 } };
     ["INIT", [["held", call camp_fnc_held], ["ops", (camp_state get "ops") joinString ","], ["main", str (call camp_fnc_main)], ["fob", str _fob],
               ["antistasi", !isNil "markersX"]]] call camp_fnc_log;
 };
