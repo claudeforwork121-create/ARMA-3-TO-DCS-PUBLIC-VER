@@ -132,7 +132,7 @@ if (_jet == "") then { ["FAIL", "AI CAS aircraft", "no A-10 and no vanilla Wipeo
 
 // ------------------------------------------------------------ 4. mission files and compile check
 private _scripts = [
-    "bridge\bridge_init.sqf", "ai_cas\ai_cas_init.sqf", "ai_cas\ai_cas_isr.sqf",
+    "bridge\bridge_init.sqf", "ai_cas\ai_cas_init.sqf", "ai_cas\ai_cas_sensor.sqf", "ai_cas\ai_cas_view.sqf", "ai_cas\ai_cas_isr.sqf",
     "progression\prog_init.sqf", "progression\prog_catalog.sqf",
     "scenario\scenario_run.sqf", "killhouse\kh_run.sqf", "killhouse\kh_layout.sqf",
     "campaign\camp_init.sqf", "ops_graphics_markers.sqf", "bellum\init.sqf"

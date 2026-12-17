@@ -29,6 +29,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import brain  # noqa: E402
 import isr  # noqa: E402
+import coach  # noqa: E402
 
 ARMA_ADDR = ("127.0.0.1", 49510)
 EVENT_PORT = 49511
@@ -38,7 +39,8 @@ SAMPLE_RATE = 16000
 WHISPER_PROMPT = ("Hog 11, Anvil, nine-line follows. IP Alpha, heading 270, offset left, 6.2, "
                   "2100 feet, grid 38T LM 123 456, laser 1688, friendlies south 800, egress north. "
                   "Final attack heading 240 to 300. Readback correct. Cleared hot. Abort abort abort. "
-                  "Continue dry. Niner. Tree. Fife.")
+                  "Continue dry. Niner. Tree. Fife. Talk-on. From your crosshairs, north 300. "
+                  "What do you see. That's your target. Zoom in. Black hot. Affirm. Negative.")
 
 
 class Output:
@@ -112,6 +114,14 @@ class FakeArma:
         self.q = q
 
     def on_send(self, msg):
+        if msg.get("cmd") == "sensor":
+            op = msg.get("op")
+            if op in ("slew_dir", "slew_to", "describe"):
+                self._later(1, "sensor", {"los": True, "desc": "crosshairs on a road junction, one building; a truck 40 meters east"})
+            elif op in ("capture", "reject"):
+                wrong = bool(msg.get("wrong"))
+                self._later(1, "captured", {"desc": "a car" if wrong else "a truck", "grid": "123460" if wrong else "123456", "wrong": wrong})
+            return
         if msg.get("t") == "cas_task":
             self._later(6, "in")
         elif msg.get("cmd") == "cleared_hot":
@@ -137,12 +147,14 @@ def main():
     ap.add_argument("--voice", help="path to a Piper .onnx voice")
     ap.add_argument("--log", default="cas_log.txt")
     ap.add_argument("--isr", action="store_true", help="buddy nights: calls go to the ISR drone")
+    ap.add_argument("--coach", type=int, default=1, choices=[0, 1, 2],
+                    help="0 off, 1 hints after you fumble (default), 2 hints every time")
     ap.add_argument("--isr-callsign", default="Overlord")
     a = ap.parse_args()
 
     q = queue.Queue()
     out = Output(a.piper, a.voice, a.log)
-    pilot = brain.Pilot(a.callsign, a.jtac, a.mistakes)
+    pilot = brain.Pilot(a.callsign, a.jtac, a.mistakes, coaching=a.coach)
     fake = FakeArma(q) if a.fake_arma else None
     if fake:
         orig = out.run
@@ -184,7 +196,7 @@ def main():
         if a.isr:
             if kind == "say" and x:
                 print(f"JTAC: {x}")
-                task, reply = isr.parse(x)
+                task, reply = isr.parse(coach.clean(x))
                 acts = [("send", task)] if task else []
                 out.run(acts + [("say", f"{a.isr_callsign}, {reply}")])
             elif kind == "event" and src == "isr_event":

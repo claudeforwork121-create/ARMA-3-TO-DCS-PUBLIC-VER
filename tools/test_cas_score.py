@@ -17,7 +17,9 @@ RPT = """
 """.splitlines()
 
 VOICE = ['[CAS] {"ev": "mistake", "t": 50.0, "type": "grid_digit", "caught": true, "secs": 6.5}',
-         '[CAS] {"ev": "mistake", "t": 150.0, "type": "laser_code", "caught": false, "secs": 2.0}']
+         '[CAS] {"ev": "mistake", "t": 150.0, "type": "laser_code", "caught": false, "secs": 2.0}',
+         '[CAS] {"ev": "fumble", "t": 70.0, "kind": "cleared_hot", "heard": "clear hot"}',
+         '[CAS] {"ev": "talk_on", "t": 40.0, "op": "slew_dir"}']
 
 
 class T(unittest.TestCase):
@@ -31,6 +33,7 @@ class T(unittest.TestCase):
         txt = cas_score.report(R)
         self.assertIn("Shadow (tier 2)", txt)
         self.assertIn("laser_code: **missed**", txt)
+        self.assertEqual((R["fumbles"], R["talk_ons"]), (1, 1))
 
     def test_release_without_clearance_fails(self):
         bad = [" [CAS]|1.00|PUSH|hdg=1", " [CAS]|2.00|RELEASE|kind=bomb",

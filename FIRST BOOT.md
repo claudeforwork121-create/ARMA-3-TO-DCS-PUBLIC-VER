@@ -52,6 +52,8 @@ Type a 9-line on a 6-digit grid about 2 km from you, `readback correct`, wait fo
 python ..\tools\cas_score.py "<newest .rpt in %LOCALAPPDATA%\Arma 3>" --voice-log cas_log.txt
 ```
 
+Then a talk-on: press **Ctrl+T** to see his pod. Send a 9-line with "talk-on" as line 6, then talk him on ("from your crosshairs, north two hundred", "what do you see", "that's your target"). He reads back the captured grid. Fumble on purpose too (say "uh", "clear hot", give half a 9-line) and check he coaches you.
+
 ## 5. AI pilot, voice (15 min)
 
 Download Piper (Windows zip) and one voice (`en_US-ryan-medium.onnx` + `.onnx.json`) from github.com/rhasspy/piper releases into `C:\piper`.

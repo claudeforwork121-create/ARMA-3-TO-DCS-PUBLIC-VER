@@ -1,7 +1,12 @@
 """Pilot brain for the AI CAS pilot: state machine plus mistake model.
 
 Input: JTAC transmissions (text) and events from Arma ("ten_seconds", "in", "spot",
-"no_spot", "release", "off", "impact", "defending", "bingo").
+"no_spot", "release", "off", "impact", "defending", "bingo", "unable", "sensor", "captured").
+
+Forgiving: fillers, stutters and mid-call self-corrections are cleaned (coach.py); a
+9-line can come in pieces; misheard brevity is matched fuzzily, except that a fuzzy
+"cleared hot" is confirmed before it counts. With coaching on, "say again" comes with
+what to say next. Talk-on calls (talkon.py) drive the pilot's targeting pod.
 Output: a list of actions:
   ("say", text)        -> Piper speaks it as the pilot
   ("send", message)    -> JSON to Arma through the bridge (design section 9)
@@ -10,9 +15,12 @@ Output: a list of actions:
 Design: "AI CAS Pilot Design.md", sections 5 and 6. Standard library only.
 """
 import random
+import re
 import time
 
+import coach as co
 import nineline as nl
+import talkon as tk
 
 DIR_WORDS = {"N": "north", "NE": "northeast", "E": "east", "SE": "southeast", "S": "south",
              "SW": "southwest", "W": "west", "NW": "northwest"}
@@ -47,7 +55,14 @@ def say_digits(d):
 
 
 class Pilot:
-    def __init__(self, callsign="Hog 11", jtac="Anvil", mistake_level=1, seed=None, clock=time.monotonic):
+    def __init__(self, callsign="Hog 11", jtac="Anvil", mistake_level=1, seed=None, clock=time.monotonic,
+                 coaching=1):
+        self.coaching = coaching    # 0 off, 1 hints after a fumble (default), 2 hints every time
+        self.fumbles = 0            # consecutive transmissions the pilot couldn't use
+        self.confirm = None         # (what, expiry) for a fuzzy clearance waiting on "affirm"
+        self.partial = None         # 9-line fields so far, when it came in pieces
+        self.capture = None         # last captured target from the pod {"grid": ..., "desc": ...}
+        self.capture_mistake = None
         self.cs = callsign
         self.jtac = jtac
         self.level = mistake_level
@@ -129,6 +144,8 @@ class Pilot:
         g = self.flown["grid"]
         if "trp" in g:
             parts.append(f"TRP {g['trp']}")
+        elif "sensor" in g:
+            parts.append(nl.grid_str(g))
         else:
             parts.append("grid " + " ".join(p for p in (g.get("zone"), g.get("square")) if p) +
                          " " + say_digits(g["digits"]))
@@ -146,6 +163,12 @@ class Pilot:
                 self._log("readback", mistake=self.mistake["type"] if self.mistake else None)]
 
     def _send_task(self):
+        pre = []
+        if self.capture_mistake and self.capture_mistake["caught"] is None and "sensor" in self.flown.get("grid", {}):
+            self.capture_mistake["caught"] = False
+            pre.append(self._log("mistake", type="wrong_capture", caught=False,
+                                 secs=round(self.clock() - self.capture_mistake["t0"], 1)))
+            self.capture_mistake = None
         t = {k: v for k, v in self.flown.items()}
         self.run_mistake = None
         if self._roll():
@@ -159,16 +182,23 @@ class Pilot:
         msg.update(t)
         self.state = "INBOUND"
         self.runs += 1
-        return [("send", msg), ("say", f"{self.cs}, pushing."),
-                self._log("push", run=self.runs, run_mistake=self.run_mistake)]
+        return pre + [("send", msg), ("say", f"{self.cs}, pushing."),
+                      self._log("push", run=self.runs, run_mistake=self.run_mistake)]
 
     # ------------------------------------------------------------ JTAC input
     def hear(self, text):
+        raw = text
+        text = co.clean(raw)
         n = nl.normalize(text)
         b = nl.brevity(n)
+        fz = dict(co.fuzzy(n))
+        acts = []
+        if text != raw.lower().strip(" ,.") and re.search(r"correction|i mean|scratch that|make that", raw.lower()):
+            acts.append(self._log("self_correction", heard=raw, used=text))
 
-        if "abort" in b:
-            acts = []
+        if "abort" in b or fz.get("abort"):
+            if "abort" not in b:
+                acts.append(self._log("fumble", kind="abort", heard=raw))
             if self.run_mistake == "wrong_in_heading" and self.state in ("IN_CALLED", "INBOUND"):
                 self.mistake = self._new_mistake("wrong_in_heading", "run")
                 self.mistake["t0"] = self.in_time or self.clock()
@@ -176,24 +206,39 @@ class Pilot:
                 self.run_mistake = None
             self.state = "HOLDING"
             self.pending_in = None
+            self.confirm = None
+            self.fumbles = 0
             return acts + [("send", {"t": "cas_cmd", "cmd": "abort"}), ("say", f"{self.cs}, aborting."),
                            self._log("abort")]
 
+        # a fuzzy clearance waiting for confirmation
+        if self.confirm:
+            what, until = self.confirm
+            if self.clock() > until or self.state != "IN_CALLED":
+                self.confirm = None
+            elif "cleared_hot" in b or "affirm" in fz:
+                self.confirm = None
+                return acts + self._clear_hot()
+            elif "negative" in fz or "continue_dry" in b:
+                self.confirm = None
+                if "continue_dry" in b:
+                    return acts + self._dry()
+                return acts + [("say", f"{self.cs}, copy, no clearance.")]
+
         if "nineline" in n:
             f, missing, notes = nl.parse_nineline(text)
-            if missing:
-                self.partial = f
-                lines = " and ".join(str(m) for m in missing)
-                return [("say", f"{self.cs}, say again line {lines}."),
-                        self._log("say_again", lines=missing)]
-            acts = []
-            if self.mistake:
-                acts += self._close_mistake(True)
-            self.task = f
-            if "laser_code_invalid" in notes:
-                return acts + [("say", f"{self.cs}, unable laser {f['mark']['code']}, say again line 7."),
-                               self._log("bad_code", code=f["mark"]["code"])]
-            return acts + self._readback()
+            return acts + self._take_nineline(f, missing, notes)
+
+        if self.partial is not None and not (set(b) & {"cleared_hot", "continue_dry", "readback_correct", "rtb", "hold"}):
+            f2, _, notes = nl.parse_nineline("nine-line follows, " + text)
+            got = {k: v for k, v in f2.items() if k != "restr" or v}
+            if got:
+                merged = dict(self.partial)
+                merged.update(got)
+                have = {1: "ip", 2: "hdg", 3: "dist_nm", 4: "elev_ft", 5: "tgt", 6: "grid", 7: "mark",
+                        8: "friendlies", 9: "egress"}
+                missing = [k for k in nl.REQUIRED if have[k] not in merged]
+                return acts + self._take_nineline(merged, missing, notes)
 
         corr = nl.parse_correction(text)
         if corr and self.task:
@@ -216,32 +261,35 @@ class Pilot:
                     acts += self._close_mistake(True)
                 return acts + self._readback()
 
-        if "readback_correct" in b and self.state == "AWAIT_CORRECT":
-            acts = []
+        if self.state == "AWAIT_CORRECT" and ("readback_correct" in b or "readback_correct" in fz or "affirm" in fz):
+            self.fumbles = 0
+            if "readback_correct" not in b:
+                acts.append(self._log("fumble", kind="readback_correct", heard=raw))
+                if self.coaching:
+                    acts.append(("say", f"{self.cs}, copy, taking that as readback correct."))
             if self.mistake:
                 acts += self._close_mistake(False)   # the error flies with the run
             return acts + self._send_task()
 
         if "cleared_hot" in b:
+            self.fumbles = 0
             if self.state == "IN_CALLED":
-                acts = []
-                if self.run_mistake == "wrong_in_heading":
-                    fah = self.flown.get("restr", {}).get("fah")
-                    if fah and not in_fah(self.flown_hdg, fah):
-                        self.mistake = self._new_mistake("wrong_in_heading", "run")
-                        self.mistake["t0"] = self.in_time
-                        acts += self._close_mistake(False)
-                self.state = "CLEARED"
-                return acts + [("send", {"t": "cas_cmd", "cmd": "cleared_hot"}),
-                               ("say", f"{self.cs}, cleared hot."), self._log("cleared_hot",
-                               secs_after_in=round(self.clock() - self.in_time, 1))]
+                return acts + self._clear_hot()
             if self.state == "INBOUND":
-                return [("say", f"{self.cs}, not in yet."), self._log("jtac_early_clearance")]
-            return [("say", f"{self.cs}, unable, not on a run.")]
+                tip = " Wait for my IN call, then clear me." if self.coaching else ""
+                return acts + [("say", f"{self.cs}, not in yet.{tip}"), self._log("jtac_early_clearance")]
+            return acts + [("say", f"{self.cs}, unable, not on a run.")]
 
-        if "continue_dry" in b and self.state in ("IN_CALLED", "INBOUND"):
-            self.state = "DRY"
-            return [("send", {"t": "cas_cmd", "cmd": "continue_dry"}), ("say", f"{self.cs}, continuing dry.")]
+        if "cleared_hot" in fz and self.state == "IN_CALLED":
+            # never release on a guess: ask
+            self.confirm = ("cleared_hot", self.clock() + 8.0)
+            return acts + [("say", f"{self.cs}, confirm cleared hot?"),
+                           self._log("fumble", kind="cleared_hot", heard=raw)]
+
+        if ("continue_dry" in b or "continue_dry" in fz) and self.state in ("IN_CALLED", "INBOUND"):
+            if "continue_dry" not in b:
+                acts.append(self._log("fumble", kind="continue_dry", heard=raw))
+            return acts + self._dry()
 
         if "laser_on" in b and self.state in ("INBOUND", "IN_CALLED", "CLEARED"):
             return [("say", f"{self.cs}, copy laser on.")]
@@ -260,10 +308,87 @@ class Pilot:
         if "bda" in b:
             return [("say", f"{self.cs}, copy BDA."), self._log("bda")]
 
-        if "say_again" in b:
+        if "say_again" in b or "say_again" in fz:
             return [("say", f"{self.cs}, say again your last.")] if not self.task else self._readback()
 
-        return [("say", f"{self.cs}, say again.")]
+        op = tk.parse(n)
+        if op:
+            return acts + self._talk_on(op)
+
+        # nothing usable: say again, and help if this keeps happening
+        self.fumbles += 1
+        acts.append(self._log("say_again_unclear", heard=raw, state=self.state))
+        if self.coaching >= 2 or (self.coaching and self.fumbles >= 2):
+            tip = tk.HOW_TO if self.state == "TALK_ON" else co.hint(self.state)
+            return acts + [("say", f"{self.cs}, say again. {tip[0].upper() + tip[1:]}")]
+        return acts + [("say", f"{self.cs}, say again.")]
+
+    # ------------------------------------------------------------ pieces of hear()
+    def _take_nineline(self, f, missing, notes):
+        acts = []
+        if missing:
+            self.partial = f
+            lines = " and ".join(str(m) for m in missing)
+            say = f"{self.cs}, say again line {lines}."
+            if self.coaching:
+                say += " " + co.LINE_HELP[missing[0]].capitalize() + "."
+            return [("say", say), self._log("say_again", lines=missing)]
+        self.partial = None
+        self.fumbles = 0
+        if self.mistake:
+            acts += self._close_mistake(True)
+        self.task = f
+        if "laser_code_invalid" in notes:
+            say = f"{self.cs}, unable laser {f['mark']['code']}, say again line 7."
+            if self.coaching:
+                say += " " + co.LASER_HELP.capitalize() + "."
+            return acts + [("say", say), self._log("bad_code", code=f["mark"]["code"])]
+        if "sensor" in f["grid"]:
+            if self.capture:
+                f["grid"] = dict(f["grid"], cap=self.capture.get("grid", ""))
+            else:
+                self.state = "TALK_ON"
+                return acts + [("say", f"{self.cs}, copy, line 6 by talk-on. Ready for talk-on from my crosshairs."),
+                               self._log("talk_on_start")]
+        return acts + self._readback()
+
+    def _clear_hot(self):
+        acts = []
+        if self.run_mistake == "wrong_in_heading":
+            fah = self.flown.get("restr", {}).get("fah")
+            if fah and not in_fah(self.flown_hdg, fah):
+                self.mistake = self._new_mistake("wrong_in_heading", "run")
+                self.mistake["t0"] = self.in_time
+                acts += self._close_mistake(False)
+        self.state = "CLEARED"
+        return acts + [("send", {"t": "cas_cmd", "cmd": "cleared_hot"}),
+                       ("say", f"{self.cs}, cleared hot."), self._log("cleared_hot",
+                       secs_after_in=round(self.clock() - self.in_time, 1))]
+
+    def _dry(self):
+        self.state = "DRY"
+        return [("send", {"t": "cas_cmd", "cmd": "continue_dry"}), ("say", f"{self.cs}, continuing dry.")]
+
+    def _talk_on(self, op):
+        self.fumbles = 0
+        if self.state in ("INBOUND", "IN_CALLED", "CLEARED") and op["op"] not in ("describe", "zoom", "mode"):
+            return [("say", f"{self.cs}, unable, on a run. Talk me on after I'm off.")]
+        msg = {"t": "cas_cmd", "cmd": "sensor"}
+        msg.update(op)
+        if op["op"] == "capture":
+            msg["wrong"] = bool(self._roll())
+        if op["op"] == "reject":
+            if self.capture_mistake and self.capture_mistake["caught"] is None:
+                self.capture_mistake["caught"] = True
+                dt = round(self.clock() - self.capture_mistake["t0"], 1)
+                self.capture = None
+                self.capture_mistake = None
+                return [("send", msg), ("say", f"{self.cs}, copy, re-looking."),
+                        self._log("mistake", type="wrong_capture", caught=True, secs=dt)]
+            self.capture = None
+        if self.state in ("HOLDING", "OFF", "DRY", "OFF_STATION") and op["op"] in ("slew_dir", "slew_to"):
+            self.state = "TALK_ON" if self.task is None or "sensor" in (self.task or {}).get("grid", {}) else self.state
+        return [("send", msg), ("say", f"{self.cs}, {tk.ACK[op['op']]}"), self._log("talk_on", **op)]
 
     # ------------------------------------------------------------ Arma events
     def event(self, ev, data=None):
@@ -289,6 +414,23 @@ class Pilot:
         if ev == "bingo":
             self.state = "RTB"
             return [("say", f"{self.cs}, bingo, RTB.")]
+        if ev == "sensor":
+            if not data.get("los", True):
+                return [("say", f"{self.cs}, no joy, {data.get('why', 'terrain in the way')}.")]
+            return [("say", f"{self.cs}, {data.get('desc', 'nothing in my crosshairs')}.")]
+        if ev == "captured":
+            self.capture = {"grid": str(data.get("grid", "")), "desc": data.get("desc", "")}
+            acts = [("say", f"{self.cs}, captured, {data.get('desc', 'target')}, grid {nl.say_grid(self.capture['grid'])}."),
+                    self._log("captured", **data)]
+            if data.get("wrong"):
+                self.capture_mistake = {"type": "wrong_capture", "t0": self.clock(), "caught": None}
+                self.mistakes.append(self.capture_mistake)
+            if self.task and "sensor" in self.task.get("grid", {}):
+                self.task["grid"] = dict(self.task["grid"], cap=self.capture["grid"])
+                acts += self._readback()
+            elif self.state == "TALK_ON":
+                self.state = "HOLDING"
+            return acts
         if ev == "unable":
             self.state = "HOLDING"
             return [("say", f"{self.cs}, unable, {data.get('why', 'no weapons')}. Holding."), self._log("unable", **data)]

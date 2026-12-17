@@ -98,6 +98,7 @@ isr_fnc_launch = {
     _u setVariable ["isr", createHashMapFromArray [["tier", _tier], ["name", _name], ["home", _home], ["range", _range], ["end", time + 60 * _min], ["alt", _alt], ["rad", _rad], ["laser", _laser]]];
     _u addEventHandler ["Killed", { ["lost_link", [["why", "shot down"]]] call isr_fnc_send; isr_uav = objNull }];
     isr_uav = _u;
+    publicVariable "isr_uav";
     if (!isNil "PROG_fnc_isrConnect") then { [_u] remoteExec ["PROG_fnc_isrConnect", _j] } else { _j connectTerminalToUAV _u };
     ["up", [["tier", _tier], ["model", _name], ["class", _cls], ["range_km", round (_range / 1000)], ["minutes", _min]]] call isr_fnc_send;
     [getPosATL _j, _rad, _alt] call isr_fnc_orbit;
@@ -212,6 +213,7 @@ if (!isNil "aicas_fnc_spotNear") then {
                 [createHashMapFromArray [["cmd", "rtb"]]] call isr_fnc_onTask;
             };
             if (!isNil "isr_track" && { !isNull isr_track } && { alive isr_track }) then { isr_point = getPosASL isr_track };
+            if (isNil "isr_pointSent" || { isr_pointSent isNotEqualTo isr_point }) then { isr_pointSent = +isr_point; publicVariable "isr_point" };
             if (!isNull isr_laser && { isr_point isNotEqualTo [] }) then { isr_laser setPosASL isr_point };
             if (isr_sparkle) then {
                 isr_beam = [getPosASL isr_uav, if (isr_snake) then { isr_point vectorAdd [(sin (time * 180)) * 8, (cos (time * 140)) * 8, 0] } else { isr_point }];

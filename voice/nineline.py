@@ -159,6 +159,9 @@ def _grid(norm):
     m = re.search(r"\bgrid (\d{6}|\d{8}|\d{10})\b", norm)
     if m:
         return {"digits": m.group(1)}
+    # line 6 by sensor talk-on: the pilot's captured target
+    if re.search(r"\b(talk ?-?on|talk on|sensor point|your sensor|your crosshairs|captured target|your capture)\b", norm):
+        return {"sensor": "1"}
     return None
 
 
@@ -167,10 +170,17 @@ def grid_str(g):
         return "?"
     if "trp" in g:
         return "TRP " + g["trp"]
+    if "sensor" in g:
+        return "captured target" + (", grid " + say_grid(g["cap"]) if g.get("cap") else "")
     d = g["digits"]
     h = len(d) // 2
     parts = [g.get("zone", ""), g.get("square", ""), d[:h], d[h:]]
     return " ".join(p for p in parts if p)
+
+
+def say_grid(d):
+    h = len(d) // 2
+    return d[:h] + " " + d[h:]
 
 
 def laser_code_ok(code):
@@ -222,7 +232,7 @@ def parse_nineline(text):
     if 5 in numbered:
         f["tgt"] = numbered[5]
     else:
-        m = re.search(r"\d{1,5} (?:feet|ft)(?: msl)? , (.*?) , (?:grid|trp|location|\d{1,2} ?[c-x] )", body, re.I)
+        m = re.search(r"\d{1,5} (?:feet|ft)(?: msl)? , (.*?) , (?:grid|trp|location|talk|sensor|your crosshairs|captured|\d{1,2} ?[c-x] )", body, re.I)
         if m and m.group(1).strip():
             f["tgt"] = m.group(1).strip()
     g = _grid(seg(6) if 6 in numbered else body)

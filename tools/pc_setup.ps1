@@ -210,6 +210,7 @@ if ($AiCas -and -not $Phase0) {
     Ok "ai_cas\ copied"
     Add-InitLine $Mission '[] execVM "ai_cas\ai_cas_init.sqf";'
     Add-InitLine $Mission '[] execVM "ai_cas\ai_cas_isr.sqf";'
+    Add-InitLine $Mission '[] execVM "ai_cas\ai_cas_view.sqf";'
     Warn "Optional: place a map marker named aicas_hold where the jet should orbit."
 }
 

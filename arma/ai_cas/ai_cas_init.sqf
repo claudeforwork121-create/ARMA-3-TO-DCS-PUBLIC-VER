@@ -5,6 +5,7 @@
       1. @bridge loaded (bridge_x64.dll with the cas_* commands), BattlEye off.
       2. Copy this ai_cas folder into the mission folder.
       3. init.sqf:   [] execVM "ai_cas\ai_cas_init.sqf";
+                   [] execVM "ai_cas\ai_cas_view.sqf";     // pilot's pod view on your screen (Ctrl+T)
       4. Start the voice service:  python voice\service.py   (or --text to type calls)
 
     Flow: the voice service parses your 9-line and sends cas_task / cas_cmd over UDP 49510.
@@ -111,6 +112,16 @@ aicas_fnc_compassToHdg = {
 aicas_fnc_targetPos = {
     // line 6: TRP n -> marker og_trp_0n; grid digits -> map grid centre. Returns [] if unknown.
     params ["_t"];
+    if ((_t getOrDefault ["grid.sensor", ""]) != "") exitWith {
+        // line 6 by talk-on: the captured target (or the point under the crosshairs)
+        if (!isNull aicas_capture && { alive aicas_capture }) then { getPosATL aicas_capture } else {
+            if (aicas_capPos isNotEqualTo []) then { +aicas_capPos } else { [] }
+        }
+    };
+    if ((_t getOrDefault ["grid.jtac", ""]) != "") exitWith {
+        private _j = call aicas_fnc_jtac;
+        if (isNull _j) then { [] } else { getPosATL _j }
+    };
     private _trp = _t getOrDefault ["grid.trp", ""];
     if (_trp != "") exitWith {
         private _n = parseNumber _trp;
@@ -188,6 +199,9 @@ aicas_fnc_spawn = {
         aicas_state = "LOST";
     }];
     aicas_plane = _pl;
+    publicVariable "aicas_plane";
+    private _j = call aicas_fnc_jtac;
+    if (!isNull _j) then { [getPosATL _j] call aicas_fnc_sensorSet };   // pod starts on the JTAC
     aicas_tosEnd = time + 60 * (aicas_cfg get "tos_min");
     ["SPAWN", [["class", _cls], ["ammo_lgb", "lgb" call aicas_fnc_ammo], ["ammo_bomb", "bomb" call aicas_fnc_ammo], ["ammo_gun", "gun" call aicas_fnc_ammo]]] call aicas_log;
     call aicas_fnc_hold;
@@ -284,6 +298,7 @@ aicas_fnc_run = {
         ["no_spot", [["reason", "no target position"]]] call aicas_fnc_send;
     };
     _tgt set [2, getTerrainHeightASL _tgt];
+    if (isNull aicas_capture) then { [_tgt] call aicas_fnc_sensorSet };   // pod on line 6
     private _hdg = _t getOrDefault ["hdg", 0];
     private _distM = (_t getOrDefault ["dist_nm", 5]) * 1852;
     private _mark = _t getOrDefault ["mark.type", ""];
@@ -430,6 +445,7 @@ aicas_fnc_onMessage = {
                 case "push": { if (!isNil "aicas_task") then { [aicas_task] spawn aicas_fnc_run } };
                 case "rtb": { call aicas_fnc_rtb };
                 case "check_in": { [] spawn aicas_fnc_spawn };
+                case "sensor": { [_h] spawn aicas_fnc_sensorCmd };
             };
         };
         case "isr_task": { if (!isNil "isr_fnc_onTask") then { [_h] spawn isr_fnc_onTask } };
@@ -437,6 +453,7 @@ aicas_fnc_onMessage = {
 };
 
 // ------------------------------------------------------------ start
+call compile preprocessFileLineNumbers "ai_cas\ai_cas_sensor.sqf";
 aicas_plane = objNull; aicas_state = "OFF"; aicas_cleared = false; aicas_dry = false; aicas_abortRun = false;
 private _ver = "bridge" callExtension "version";
 if (_ver == "") exitWith {

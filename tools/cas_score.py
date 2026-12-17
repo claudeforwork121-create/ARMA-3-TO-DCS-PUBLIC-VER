@@ -113,6 +113,10 @@ def analyse(rpt: List[Dict], voice: List[Dict]) -> Dict:
             R["impacts"].append({"t": e["t"], "kind": kind, "miss_m": miss, "friendly_m": fr,
                                  "hit": miss is not None and miss <= HIT_M.get(kind, 30),
                                  "close": fr is not None and 0 <= fr < CLOSE_M})
+    R["fumbles"] = sum(1 for v in voice if v.get("ev") == "fumble")
+    R["unclear"] = sum(1 for v in voice if v.get("ev") == "say_again_unclear")
+    R["self_corrections"] = sum(1 for v in voice if v.get("ev") == "self_correction")
+    R["talk_ons"] = sum(1 for v in voice if v.get("ev") == "talk_on")
     for v in voice:
         if v.get("ev") == "mistake":
             R["mistakes"].append({"type": v.get("type"), "caught": bool(v.get("caught")), "secs": v.get("secs")})
@@ -139,6 +143,8 @@ def report(R: Dict) -> str:
           f"| Hit rate | {hr} |",
           f"| Pilot mistakes caught / missed | {R['caught']} / {R['missed']}"
           + (f" (avg {R['avg_catch_s']} s to catch)" if R["avg_catch_s"] is not None else "") + " |",
+          f"| Your radio: fumbles / unclear calls / self-corrections | {R['fumbles']} / {R['unclear']} / {R['self_corrections']} |",
+          f"| Talk-on calls | {R['talk_ons']} |",
           f"| Safety | {'PASS' if R['safe'] else 'FAIL'} |", ""]
     if R["release_without_clearance"]:
         L.append(f"**FAIL: {R['release_without_clearance']} release(s) without cleared hot. This is a script bug; send the RPT to Claude.**")
