@@ -96,7 +96,12 @@ jobs:
             cp -r "arma/$d" "mod/addons/main/$d"
             find "mod/addons/main/$d" -name '*.md' -delete
           done
-      - uses: arma-actions/hemtt@v1
+      - name: Install HEMTT (release download, no API call)
+        run: |
+          curl -fsSL -o /tmp/hemtt.zip https://github.com/BrettMayson/HEMTT/releases/latest/download/linux-x64.zip
+          mkdir -p "$HOME/.local/bin" && unzip -o -q /tmp/hemtt.zip -d "$HOME/.local/bin" && chmod +x "$HOME/.local/bin/hemtt"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/hemtt" --version
       - name: Build
         working-directory: mod
         run: hemtt build
