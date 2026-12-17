@@ -225,7 +225,7 @@ camp_fnc_startOp = {
     camp_opState set ["pos", _pos]; camp_opState set ["rad", _rad]; camp_opState set ["spawned", false];
     camp_opState set ["objs", _objs apply { [_x select 0, _x select 1, false, []] }];   // type, arg, done, things
     private _mk = createMarker ["camp_op_area", _pos];
-    _mk setMarkerShape "ELLIPSE"; _mk setMarkerSize [_rad, _rad]; _mk setMarkerColor "ColorOPFOR"; _mk setMarkerBrush "FDiagonal";
+    _mk setMarkerShapeLocal "ELLIPSE"; _mk setMarkerSizeLocal [_rad, _rad]; _mk setMarkerColorLocal "ColorOPFOR"; _mk setMarkerBrush "FDiagonal";
     [call camp_fnc_side, "camp_task", [format ["%1. Objectives: %2.", _name, (_objs apply { _x select 0 }) joinString ", "], _name, ""], _pos, "ASSIGNED", 1, true, "attack"] call BIS_fnc_taskCreate;
     ["OP_START", [["id", _id], ["site", _kind], ["x", (_pos select 0) toFixed 0], ["y", (_pos select 1) toFixed 0]]] call camp_fnc_log;
     [] spawn camp_fnc_opLoop;

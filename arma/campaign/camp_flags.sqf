@@ -119,8 +119,8 @@ camp_fnc_ewLoop = {
                 private _mk = [];
                 {
                     private _m = createMarker [format ["camp_ew_%1_%2", _forEachIndex, round time], getPosATL leader _x];
-                    _m setMarkerType (["o_inf", "o_mech_inf"] select (!isNull objectParent leader _x));
-                    _m setMarkerColor "ColorOPFOR";
+                    _m setMarkerTypeLocal (["o_inf", "o_mech_inf"] select (!isNull objectParent leader _x));
+                    _m setMarkerColorLocal "ColorOPFOR";
                     _m setMarkerText "EW";
                     _mk pushBack _m;
                 } forEach _groups;
