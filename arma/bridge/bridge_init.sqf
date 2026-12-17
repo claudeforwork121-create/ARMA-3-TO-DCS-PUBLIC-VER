@@ -98,9 +98,20 @@ if (isServer) then {
 
     bridge_shadowJet = objNull;
     // weapon_map "arma" may list candidates split by | ; the first that exists in the
-    // loaded mods wins. A CfgMagazines name stands in for its ammo class. Nothing found:
+    // loaded mods wins. A CfgMagazines name stands in for its ammo class. "kw:<text>"
+    // searches every loaded CfgAmmo name for <text> (case and _ ignored; shortest name wins),
+    // so a mod's real class is found without knowing it in advance. Nothing found:
     // use the fallback and log AMMO_MISSING once, so a wrong name never spawns nothing.
     bridge_ammoCache = createHashMap;
+    bridge_fnc_ammoKw = {
+        params ["_kw"];
+        private _k = toLower ((_kw splitString "_- ") joinString "");
+        private _hits = ("true" configClasses (configFile >> "CfgAmmo")) select {
+            ((toLower ((configName _x splitString "_- ") joinString "")) find _k) >= 0
+        } apply { configName _x };
+        if (_hits isEqualTo []) exitWith { "" };
+        ([_hits, [], { count _x }, "ASCEND"] call BIS_fnc_sortBy) select 0
+    };
     bridge_fnc_resolveAmmo = {
         params ["_spec", ["_fallback", "Bo_Mk82"]];
         private _done = bridge_ammoCache getOrDefault [_spec, ""];
@@ -108,6 +119,7 @@ if (isServer) then {
         private _res = "";
         {
             if (_res == "") then {
+                if (_x select [0, 3] == "kw:") exitWith { _res = [_x select [3]] call bridge_fnc_ammoKw; if (_res != "") then { ["AMMO_KW", [["kw", _x], ["found", _res]]] call bridge_log } };
                 if (isClass (configFile >> "CfgAmmo" >> _x)) then {
                     _res = _x;
                 } else {

@@ -179,6 +179,36 @@ if (fileExists "cba_settings.sqf") then {
     };
 };
 
+// what each DCS weapon will spawn as in this mod set (same rules as bridge_fnc_resolveAmmo)
+if (fileExists "bridge\weapon_map.json") then {
+    private _t = loadFile "bridge\weapon_map.json";
+    private _rows = _t regexFind ["""([A-Za-z0-9_\*]+)"":\s*\{""arma"":\s*""([^""]+)""", 0];
+    {
+        private _key = (_x select 1) select 0;
+        private _spec = (_x select 2) select 0;
+        private _res = ""; private _how = "";
+        {
+            if (_res == "") then {
+                if (_x select [0, 3] == "kw:") then {
+                    private _k = toLower (((_x select [3]) splitString "_- ") joinString "");
+                    private _hits = ("true" configClasses (configFile >> "CfgAmmo")) select { ((toLower ((configName _x splitString "_- ") joinString "")) find _k) >= 0 } apply { configName _x };
+                    if (_hits isNotEqualTo []) then { _res = ([_hits, [], { count _x }, "ASCEND"] call BIS_fnc_sortBy) select 0; _how = "by keyword " + _x + " (pin it in weapon_map.json)" };
+                } else {
+                    if (isClass (configFile >> "CfgAmmo" >> _x)) then { _res = _x; _how = "" } else {
+                        if (isClass (configFile >> "CfgMagazines" >> _x)) then {
+                            private _a = getText (configFile >> "CfgMagazines" >> _x >> "ammo");
+                            if (isClass (configFile >> "CfgAmmo" >> _a)) then { _res = _a; _how = "from magazine " + _x };
+                        };
+                    };
+                };
+            };
+        } forEach (_spec splitString "|");
+        if (_res == "") then { ["FAIL", "weapon " + _key, "nothing in " + _spec + " exists: the fallback Mk-82 will be used"] call _add } else {
+            [["PASS", "WARN"] select (_how != "" && { _how select [0, 2] == "by" }), "weapon " + _key, _res + (["", " (" + _how + ")"] select (_how != ""))] call _add;
+        };
+    } forEach _rows;
+};
+
 // ------------------------------------------------------------ 5. terrain note
 if (fileExists "bridge\bridge_init.sqf" && { ["tskhinvali", toLower worldName] call BIS_fnc_inString || { ["sokhumi", toLower worldName] call BIS_fnc_inString } || { ["georgia", toLower worldName] call BIS_fnc_inString } }) then {
     ["PASS", "terrain", format ["%1 is a real-world Georgia map. Next: calibrate (README) until RMS < 5 m", worldName]] call _add;
