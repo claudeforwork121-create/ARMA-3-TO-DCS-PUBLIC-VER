@@ -7,7 +7,8 @@ Push-to-talk → Whisper (CPU) → 9-line parser → pilot brain → Arma, with 
 | `nineline.py` | Parser: spoken digits, NATO letters, grids, the 9-line, corrections, restrictions, brevity words |
 | `brain.py` | Pilot state machine and mistake model (levels 0–3) |
 | `service.py` | Push-to-talk, Whisper, Piper, UDP to Arma (127.0.0.1:49510 out, 49511 events in) |
-| `tests/test_voice.py` | Parser and brain tests (standard library only) |
+| `isr.py` | ISR drone operator: launch / orbit / slew / track / sparkle / snake / BDA / RTB (`--isr`) |
+| `tests/test_voice.py`, `tests/test_isr.py` | Parser, brain and ISR tests (standard library only) |
 
 ## Try it now, no mic, no Arma
 
@@ -31,7 +32,8 @@ Whisper runs `small.en` on the CPU (int8), so Arma keeps the GPU. Phase 0 Test 9
 
 - Parser, brain, text mode: **done and tested** (35 tests).
 - Live audio path: written, **not run** (needs your PC's mic).
-- Arma side (extension port 49510 and `arma/ai_cas/` SQF): **not written yet**.
+- Arma side: extension link (`extension/src/cas.rs`, tested) and `arma/ai_cas/` SQF (written, not run in game).
+- ISR mode (`--isr`, `isr.py`): **done and tested**.
 
 ## Tests
 

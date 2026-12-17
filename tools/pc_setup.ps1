@@ -12,6 +12,13 @@
       4. Runs the Python tests.
       5. Optionally runs the no-DCS replay test (README step 3) and then pulls the [BRG]
          lines out of the newest Arma .rpt log.
+      6. -AiCas: copies arma\ai_cas (AI pilot + ISR drone) into the mission and starts it from init.sqf.
+      7. -Voice: installs the voice service's Python packages and checks Piper.
+      8. -SelfTest: copies arma\selftest into the mission, waits for you to run it, and
+         collects the PASS / WARN / FAIL list into selftest_result.txt.
+
+    First boot, everything at once:
+      powershell -ExecutionPolicy Bypass -File tools\pc_setup.ps1 -DllZip <zip> -Mission <folder> -AiCas -Campaign -Voice -SelfTest
 
     It never deletes anything. Existing files it would overwrite are copied to *.bak first.
 
@@ -32,6 +39,20 @@
 .PARAMETER Replay
     After setup, wait for you to start the mission, then send a synthetic GBU-12 pass.
 
+.PARAMETER AiCas
+    Also install the AI CAS pilot and ISR drone scripts into the mission.
+
+.PARAMETER Voice
+    Install the voice service's packages (faster-whisper, sounddevice, numpy, keyboard)
+    and check Piper. Pass -Piper and -PiperVoice if they're not in C:\piper.
+
+.PARAMETER Campaign
+    Install Bivouac progression and the Operation Long Haul campaign core (plus cba_settings.sqf).
+    You still place the camp_main / camp_fob markers and the two boxes in Eden (arma\campaign\README.md).
+
+.PARAMETER SelfTest
+    Install arma\selftest and collect its report after you run the mission once.
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\pc_setup.ps1 -DllZip "$env:USERPROFILE\Downloads\bridge-dll-windows.zip" -Mission "<mission folder>" -Replay
 #>
@@ -43,7 +64,13 @@ param(
     [switch]$Phase0,
     [switch]$Replay,
     [double]$TargetX,
-    [double]$TargetY
+    [double]$TargetY,
+    [switch]$AiCas,
+    [switch]$Voice,
+    [switch]$SelfTest,
+    [switch]$Campaign,
+    [string]$Piper = 'C:\piper\piper.exe',
+    [string]$PiperVoice = 'C:\piper\en_US-ryan-medium.onnx'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,6 +80,13 @@ function Step($msg) { $script:step++; Write-Host "`n[$script:step] $msg" -Foregr
 function Ok($msg)   { Write-Host "    OK   $msg" -ForegroundColor Green }
 function Warn($msg) { Write-Host "    WARN $msg" -ForegroundColor Yellow }
 function Fail($msg) { Write-Host "    FAIL $msg" -ForegroundColor Red; exit 1 }
+function Add-InitLine($mission, $line) {
+    $init = Join-Path $mission 'init.sqf'
+    if ((Test-Path $init) -and (Select-String -Path $init -SimpleMatch $line -Quiet)) { Ok "init.sqf already has: $line"; return }
+    Backup $init
+    Add-Content -Path $init -Value $line
+    Ok "Added to init.sqf: $line"
+}
 function Backup($path) {
     if (Test-Path $path) { Copy-Item $path "$path.bak" -Force; Warn "existing $(Split-Path -Leaf $path) saved as .bak" }
 }
@@ -142,10 +176,76 @@ if ($Phase0) {
 # ---------------------------------------------------------------- 4. tests
 Step "Running the Python tests"
 Push-Location (Join-Path $Repo 'tools')
-& $py -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse 2>&1 | Select-Object -Last 3 | ForEach-Object { Write-Host "    $_" }
+& $py -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression test_cas_score 2>&1 | Select-Object -Last 3 | ForEach-Object { Write-Host "    $_" }
 $pyOk = $LASTEXITCODE -eq 0
 Pop-Location
 if ($pyOk) { Ok "Python tests pass" } else { Warn "Python tests failed. Paste the output to Claude before going further." }
+Push-Location (Join-Path $Repo 'voice')
+& $py -m unittest discover tests 2>&1 | Select-Object -Last 3 | ForEach-Object { Write-Host "    $_" }
+$vOk = $LASTEXITCODE -eq 0
+Pop-Location
+if ($vOk) { Ok "Voice tests pass" } else { Warn "Voice tests failed. Paste the output to Claude." }
+
+# ---------------------------------------------------------------- AI CAS, voice, self-test
+if ($Campaign -and -not $Phase0) {
+    Step "Installing progression and the campaign core into the mission"
+    foreach ($sub in @('progression', 'campaign')) {
+        $d = Join-Path $Mission $sub
+        New-Item -ItemType Directory -Force $d | Out-Null
+        foreach ($f in Get-ChildItem (Join-Path $Repo "arma\$sub") -Filter *.sqf) { Backup (Join-Path $d $f.Name); Copy-Item $f.FullName $d -Force }
+    }
+    $cba = Join-Path $Mission 'cba_settings.sqf'
+    Backup $cba; Copy-Item (Join-Path $Repo 'arma\campaign\cba_settings.sqf') $cba -Force
+    Ok "progression\, campaign\ and cba_settings.sqf copied"
+    Add-InitLine $Mission '[] execVM "progression\prog_init.sqf";'
+    Add-InitLine $Mission '[] execVM "campaign\camp_init.sqf";'
+    Warn "In Eden: markers camp_main and camp_fob, crates named camp_main_box and camp_fob_box (see arma\campaign\README.md)."
+}
+
+if ($AiCas -and -not $Phase0) {
+    Step "Installing the AI CAS pilot and ISR drone into the mission"
+    $d = Join-Path $Mission 'ai_cas'
+    New-Item -ItemType Directory -Force $d | Out-Null
+    foreach ($f in Get-ChildItem (Join-Path $Repo 'arma\ai_cas') -Filter *.sqf) { Backup (Join-Path $d $f.Name); Copy-Item $f.FullName $d -Force }
+    Ok "ai_cas\ copied"
+    Add-InitLine $Mission '[] execVM "ai_cas\ai_cas_init.sqf";'
+    Add-InitLine $Mission '[] execVM "ai_cas\ai_cas_isr.sqf";'
+    Warn "Optional: place a map marker named aicas_hold where the jet should orbit."
+}
+
+if ($Voice) {
+    Step "Voice service packages"
+    & $py -m pip install --upgrade faster-whisper sounddevice numpy keyboard 2>&1 | Select-Object -Last 2 | ForEach-Object { Write-Host "    $_" }
+    if ($LASTEXITCODE -eq 0) { Ok "faster-whisper, sounddevice, numpy, keyboard installed" } else { Warn "pip install failed. Paste the output to Claude." }
+    & $py -c "import faster_whisper, sounddevice, numpy, keyboard; print('imports ok'); print(sounddevice.query_devices(kind='input')['name'])" 2>&1 | ForEach-Object { Write-Host "    $_" }
+    if (Test-Path $Piper) { Ok "Piper: $Piper" } else { Warn "Piper not found at $Piper. Download piper (Windows zip) and a voice from github.com/rhasspy/piper releases into C:\piper. Without it the pilot only prints text." }
+    if (Test-Path $PiperVoice) { Ok "Piper voice: $PiperVoice" } elseif (Test-Path $Piper) { Warn "Piper voice not found at $PiperVoice (needs the .onnx and its .onnx.json)." }
+    Write-Host "    First run downloads the Whisper small.en model (about 500 MB) automatically."
+    $pArgs = if ((Test-Path $Piper) -and (Test-Path $PiperVoice)) { " --piper `"$Piper`" --voice `"$PiperVoice`"" } else { "" }
+    Write-Host "    Start it:  cd voice; $py service.py$pArgs --ptt `"caps lock`"     (add --isr on buddy nights)"
+}
+
+if ($SelfTest -and -not $Phase0) {
+    Step "Self-test"
+    $d = Join-Path $Mission 'selftest'
+    New-Item -ItemType Directory -Force $d | Out-Null
+    Copy-Item (Join-Path $Repo 'arma\selftest\selftest.sqf') $d -Force
+    Add-InitLine $Mission '[] spawn { sleep 5; [] execVM "selftest\selftest.sqf" };'
+    Write-Host "    Start Arma (@bridge on, BattlEye off), open the mission in Eden, press Play, wait for the SELF-TEST hint."
+    Read-Host '    Press Enter when the hint has shown'
+    $rpt = Get-ChildItem "$env:LOCALAPPDATA\Arma 3" -Filter *.rpt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $rpt) { Warn "No .rpt log found in $env:LOCALAPPDATA\Arma 3" }
+    else {
+        $lines = Select-String -Path $rpt.FullName -Pattern '\[SELFTEST\]|Error in expression|Error position|Error Missing|Error Undefined|Error Generic' | ForEach-Object Line
+        $out = Join-Path $Repo 'selftest_result.txt'
+        $lines | Set-Content $out
+        $fails = @($lines | Where-Object { $_ -match '\|FAIL\|' })
+        $sum = $lines | Where-Object { $_ -match 'SUMMARY' } | Select-Object -Last 1
+        if ($sum) { Ok $sum } else { Warn "No SELFTEST summary in $($rpt.Name). Did the mission run?" }
+        foreach ($f in $fails) { Write-Host "    $f" -ForegroundColor Red }
+        Ok "Saved to $out. Paste it to Claude."
+    }
+}
 
 # ---------------------------------------------------------------- 5. replay test
 if ($Replay -and -not $Phase0) {
@@ -190,4 +290,4 @@ if ($Replay -and -not $Phase0) {
     }
 }
 
-Write-Host "`nDone. Next: phase0\README.md Tests 1 and 7, then the rest of 'When the PC is back' in README.md." -ForegroundColor Cyan
+Write-Host "`nDone. Next: FIRST BOOT.md in the repo, step by step." -ForegroundColor Cyan

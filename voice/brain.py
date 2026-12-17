@@ -289,6 +289,9 @@ class Pilot:
         if ev == "bingo":
             self.state = "RTB"
             return [("say", f"{self.cs}, bingo, RTB.")]
+        if ev == "unable":
+            self.state = "HOLDING"
+            return [("say", f"{self.cs}, unable, {data.get('why', 'no weapons')}. Holding."), self._log("unable", **data)]
         if ev == "impact":
             return [self._log("impact", **data)]
         return []

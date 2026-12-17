@@ -8,10 +8,19 @@
 //!   "bridge" callExtension ["unmapped", []]     DCS weapon names that used the fallback
 //!   "bridge" callExtension ["stop", []]
 //!
+//! AI CAS / ISR link (cas.rs; works without DCS):
+//!   "bridge" callExtension ["cas_start", [49510, 49511]]   listen for the voice service, events go to 49511
+//!   "bridge" callExtension ["cas_send", [<json>]]          {"t":"cas_event",...} or {"t":"isr_event",...}
+//!   "bridge" callExtension ["cas_stats", []]               "[received,bad,sent,send_errors]"
+//!   "bridge" callExtension ["cas_stop", []]
+//! Voice messages arrive as ExtensionCallback events: name "cas", function = cas_task |
+//! cas_cmd | isr_task, data = SQF array of [key, value] pairs (nested keys joined with '.').
+//!
 //! DCS messages arrive as ExtensionCallback events: name "bridge", function = message
 //! type (jet, wshot, wpos, wimp, gun, hello, jetdead), data = SQF array (see
 //! bridge_core::messages::to_sqf).
 
+pub mod cas;
 pub mod net;
 
 use arma_rs::{arma, Context, Extension};
@@ -21,6 +30,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 static BRIDGE: Mutex<Option<net::Bridge>> = Mutex::new(None);
+static CAS: Mutex<Option<cas::CasLink>> = Mutex::new(None);
 
 #[arma]
 fn init() -> Extension {
@@ -31,6 +41,10 @@ fn init() -> Extension {
         .command("stats", stats)
         .command("unmapped", unmapped)
         .command("stop", stop)
+        .command("cas_start", cas_start)
+        .command("cas_send", cas_send)
+        .command("cas_stats", cas_stats)
+        .command("cas_stop", cas_stop)
         .finish()
 }
 
@@ -97,6 +111,53 @@ fn stop() -> String {
         Ok(mut g) => {
             if let Some(b) = g.take() {
                 b.stop();
+            }
+            "stopped".into()
+        }
+        Err(_) => "error: lock poisoned".into(),
+    }
+}
+
+fn cas_start(ctx: Context, listen: u16, voice_port: u16) -> String {
+    let mut g = match CAS.lock() {
+        Ok(g) => g,
+        Err(_) => return "error: lock poisoned".into(),
+    };
+    if g.is_some() {
+        return "already running".into();
+    }
+    let voice = std::net::SocketAddr::from(([127, 0, 0, 1], voice_port));
+    match cas::CasLink::start(listen, voice, move |f, d| {
+        let _ = ctx.callback_data("cas", &f, d);
+    }) {
+        Ok(l) => {
+            let port = l.local_port;
+            *g = Some(l);
+            format!("ok: AI CAS link on udp {port}, events to {voice}")
+        }
+        Err(e) => format!("error: {e} (is another Arma or a test already using udp {listen}?)"),
+    }
+}
+
+fn cas_send(json: String) -> String {
+    match CAS.lock() {
+        Ok(g) => g.as_ref().map(|l| l.send(&json)).unwrap_or_else(|| "error: not running".into()),
+        Err(_) => "error: lock poisoned".into(),
+    }
+}
+
+fn cas_stats() -> String {
+    match CAS.lock() {
+        Ok(g) => g.as_ref().map(|l| l.stats_sqf()).unwrap_or_else(|| "[]".into()),
+        Err(_) => "[]".into(),
+    }
+}
+
+fn cas_stop() -> String {
+    match CAS.lock() {
+        Ok(mut g) => {
+            if let Some(l) = g.take() {
+                l.stop();
             }
             "stopped".into()
         }

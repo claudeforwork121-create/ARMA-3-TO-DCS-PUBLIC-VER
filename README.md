@@ -2,6 +2,8 @@
 
 A DCS pilot flies CAS for Arma players: his jet, weapons and the JTAC's laser are shared between the two games. Full plan: `DCS-Arma Bridge Design.md`.
 
+**PC back? Start with `FIRST BOOT.md`.**
+
 ## Status
 
 | Part | State |
@@ -19,13 +21,16 @@ A DCS pilot flies CAS for Arma players: his jet, weapons and the JTAC's laser ar
 | Phase 1 Arma bridge SQF | Linted, not run in game |
 | Replay / synthetic attack tool | **Done and tested** |
 | Randomized kill house (generator, scorer, adaptive difficulty) | **Python done and tested**; SQF linted, not run in game: see `arma/killhouse/README.md` |
-| Terrain box (Gori, Caucasus) | Origin chosen (provisional), terrain not built |
+| Terrain box (Gori, Caucasus) | Origin chosen (provisional). **Arma terrain: PMC Georgia Tskhinvali** (real-world data, should cover Gori; Sokhumi as fallback). See `docs/Georgia Terrain.md` |
 | Bivouac progression (tiered gear unlocks, MQ-9 parts → ISR) | **Python tests pass**; SQF not run in game: see `arma/progression/README.md` |
 | Weapon map | RHS USAF first, vanilla backups; GBU-31, Mk-84, CBU-87/97 still TBD (Mk-82 fallback) |
 | Mod presets (Launcher) | Done: `docs/Arma Preset - Shared.html` (52) and `- Client Only.html` (3), ~116 GB, no DLC; see `docs/MODLIST.md` |
 | ACRE2 and HOTAS guides | Done: `docs/ACRE2 Setup for the JTAC.md`, `docs/HOTAS Setup - TFlight HOTAS X.md` |
-| AI CAS pilot + ISR drone (voice, Arma AI) | Design v0.1: `AI CAS Pilot Design.md`. **Parser and pilot brain done and tested** (`voice/`, text mode runs); live audio not run; Arma side not written |
-| Long campaign (Antistasi Ultimate extension, Chernarus 2020) | Design v0.1: `Campaign Design - Operation Long Haul.md`. Survivability settings in `arma/campaign/cba_settings.sqf` (not run) |
+| AI CAS pilot + ISR drone (voice, Arma AI) | **Voice side done and tested** (parser, pilot brain, ISR operator, text mode). **Extension link done and tested** (UDP 49510/49511). **Arma side written** (`arma/ai_cas/`), linted, not run in game. Live audio not run |
+| AI CAS debrief | **Done and tested** (`tools/cas_score.py`) |
+| First-boot self-test | **Written** (`arma/selftest/`, `pc_setup.ps1 -SelfTest`); see `FIRST BOOT.md` |
+| Long campaign (Operation Long Haul) | Core written (`arma/campaign/camp_init.sqf`: Main/FOB, logistics, ops board, CAS/ISR gating), not run. Mainline ops not scripted; Antistasi hooks unverified |
+| Replay | Drewski Replay Mod chosen (campaign design section 7) |
 
 ## Training set
 
@@ -66,13 +71,17 @@ tools/                        Python 3.8+, standard library only
   killhouse_gen.py            builds a random kill house (difficulty 0-5, or auto from your history)
   killhouse_score.py          kill house score, floor-plan debrief, skill trend
   replay.py                   record / replay / synthetic CAS pass without DCS
+  cas_score.py                AI CAS / ISR debrief from the RPT and the voice log
   test_*.py                   Python tests
 docs/                         ops graphics, mod presets + MODLIST, ACRE2 and HOTAS guides
 missions/out/                 generated scenarios (one folder each)
 missions/killhouse/           generated kill houses (one folder each)
 scores/history.csv            created by score.py
 scores/killhouse_history.csv  created by killhouse_score.py
-voice/                        AI CAS pilot: parser, pilot brain, voice service (see its README)
+voice/                        AI CAS pilot: parser, pilot brain, ISR operator, voice service (see its README)
+arma/ai_cas/                  AI CAS pilot and ISR drone, Arma side (see its README)
+arma/selftest/                first-boot PASS / WARN / FAIL check
+arma/campaign/                Operation Long Haul core + survivability settings (see its README)
 phase0/                       the Phase 0 tests
 ```
 
@@ -84,7 +93,7 @@ Python (no installs needed; installing `pyproj` adds an extra check; `lupa` is n
 
 ```
 cd tools
-python3 -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression -v
+python3 -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression test_cas_score -v
 cd ../dcs/tests
 python3 -m unittest test_lua -v
 cd ../../voice
@@ -124,7 +133,7 @@ Before you build anything in Arma, fly the box in DCS and check that the river, 
 python3 tools/calibrate.py origin --lat <centre lat> --lon <centre lon> --size 16000 --out config/transform.json
 ```
 
-Build the Arma terrain from SRTM and OpenStreetMap data cropped to exactly that SW/NE box, in UTM zone 38N, so that Arma x = easting − 418600 and Arma y = northing − 4640400. If the Arma terrain matches the real world perfectly, the transform stays at identity; calibration measures and corrects the difference between DCS's map and Arma's.
+**Arma terrain:** use PMC Georgia Tskhinvali (`docs/Georgia Terrain.md`); calibration absorbs its own origin. The alternative is building one from SRTM and OpenStreetMap data cropped to exactly that SW/NE box, in UTM zone 38N, so that Arma x = easting − 418600 and Arma y = northing − 4640400. If the Arma terrain matches the real world perfectly, the transform stays at identity; calibration measures and corrects the difference between DCS's map and Arma's.
 
 ## Calibration (after the Arma terrain exists)
 

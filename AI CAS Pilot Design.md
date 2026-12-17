@@ -1,6 +1,6 @@
 # AI CAS Pilot and ISR Drone: Design
 
-Version 0.1, 16 Dec 2026. Design only, no code yet. Companion to `DCS-Arma Bridge Design.md`.
+Version 0.1, 16 Dec 2026. Built 16 Dec 2026: voice side and extension link tested, Arma side (`arma/ai_cas/`) written, not yet run in game. Companion to `DCS-Arma Bridge Design.md`.
 
 ## 1. Goal and scope
 

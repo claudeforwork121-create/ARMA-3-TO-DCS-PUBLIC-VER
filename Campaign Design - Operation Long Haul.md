@@ -1,6 +1,6 @@
 # Campaign Design: Antistasi-Style Long Campaign
 
-Version 0.1, 16 Dec 2026. Design only, no code yet. Working name: **Operation Long Haul** (rename it whenever you like).
+Version 0.1, 16 Dec 2026. Core written 16 Dec 2026 (`arma/campaign/`), not yet run in game. Working name: **Operation Long Haul** (rename it whenever you like).
 
 ## 1. What it is
 
@@ -129,7 +129,12 @@ Antistasi's own war-level pressure (counterattacks on held towns and the FOB) ke
 
 ## 7. Replay and AAR
 
-Placeholder: a mission replay mod, for an after-action review of each operation. **Which mod is TBD.** Its output also feeds the `score.py` debrief.
+**Drewski Replay Mod** ([GitHub](https://github.com/businessdrewski-hash/Drewski-Replay-Mod), viewer on Steam Workshop 3850818884).
+
+- **Record:** run `Drewski Replay Tools.exe` → **Mission recorder** → pick the mission's `mission.sqm` → **Install recorder** (Eden test) or **Install and export PBO** (server). It adds `[] execVM "bellum\init.sqf";` to `init.sqf`, next to this project's lines; no addon is needed to record. Recording starts on its own; keep RPT logging on.
+- **Watch:** **Replay converter** → the host's RPT → one replay PBO per round → put it in `<Arma 3>\Missions`, enable Drewski Replay Mod plus the session's mods, **Singleplayer > Scenarios**, **Tab** for controls.
+- **Debrief:** the same RPT feeds `tools/score.py`, `tools/cas_score.py` and `tools/killhouse_score.py`. Their `[SCN]`, `[CAS]`, `[KH]` lines and the recorder's `BELLUM_*` lines share the file without clashing.
+- **VERIFY:** Antistasi Ultimate missions ship packed. The recorder needs an editable `mission.sqm`, so either unpack the Antistasi mission into an Eden folder first or check whether the toolkit's PBO option handles it. Also check the scripted AI CAS run (position set every frame) plays back smoothly.
 
 ## 8. Build order
 
@@ -140,7 +145,7 @@ Placeholder: a mission replay mod, for an after-action review of each operation.
 5. Side mission reward hook.
 6. Mainline operations 1–4, then the rest in batches.
 7. AI CAS and ISR as supports (once that build reaches the Arma side).
-8. Replay mod.
+8. Replay mod: Drewski Replay Mod (section 7).
 
 ## 9. Things to check in Phase 0
 

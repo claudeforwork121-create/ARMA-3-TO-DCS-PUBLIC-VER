@@ -5,7 +5,7 @@ Checked on the Steam Workshop 15–16 Dec 2026: 55 mods, all live. About **116 G
 ## Two presets (in this folder)
 
 - **Arma Preset - Shared.html**: everyone who plays, and the server, loads these.
-- **Arma Preset - Client Only.html**: sound and effects; only you need them.
+- **Arma Preset - Client Only.html**: sound, effects and the replay viewer; only you need them.
 
 Import each one in the Arma 3 Launcher (Mods > Preset > Import), or drag the file onto the Launcher window.
 
@@ -73,6 +73,13 @@ Import each one in the Arma 3 Launcher (Mods > Preset > Import), or drag the fil
 | [JSRS SOUNDMOD 2025](https://steamcommunity.com/sharedfiles/filedetails/?id=3407948300) | 3407948300 | 4.70 GB | Weapon and environment sound |
 | [JSRS SOUNDMOD 2025 - Tier One Weapons Compat](https://steamcommunity.com/sharedfiles/filedetails/?id=3408287808) | 3408287808 | <0.01 GB |  |
 | [Blastcore Murr Edition](https://steamcommunity.com/sharedfiles/filedetails/?id=2257686620) | 2257686620 | 0.13 GB | Explosions, smoke, tracers |
+| [Drewski Replay Mod](https://steamcommunity.com/sharedfiles/filedetails/?id=3850818884) | 3850818884 | ? | Replay viewer for after-action reviews (only needed to **watch** replays; the recorder lives in the mission). Toolkit and docs: [github.com/businessdrewski-hash/Drewski-Replay-Mod](https://github.com/businessdrewski-hash/Drewski-Replay-Mod) |
+
+## Local mods (not on the Workshop)
+
+| Mod | Where | Size | Why |
+|---|---|---|---|
+| PMC Georgia Tskhinvali v0.1 | pmctactical.org/arma3/downloads.php (torrent) | 1.03 GB | Real-world terrain for the DCS bridge's Gori box. Needs CUP Terrains Core. See `Georgia Terrain.md` |
 
 ## Left out on purpose
 

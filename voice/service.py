@@ -4,6 +4,7 @@ Modes:
   python service.py --text              type JTAC calls; pilot replies print (no mic, no Arma needed)
   python service.py --text --fake-arma  also simulates Arma's events (IN call, spot, off) on a timer
   python service.py                     live: hold the PTT key and talk; needs the packages below
+  python service.py --isr               buddy nights: your calls task the ISR drone instead of the jet
 
 Live mode packages (Windows, Python 3.10+):
   pip install faster-whisper sounddevice numpy keyboard
@@ -12,7 +13,7 @@ Live mode packages (Windows, Python 3.10+):
 
 Link to Arma (design section 9): the service sends JSON to UDP 127.0.0.1:49510 (the bridge
 extension's AI CAS port) and listens on UDP 127.0.0.1:49511 for events {"t":"cas_event","ev":...}.
-The extension side of this link is not written yet.
+The extension side is extension/src/cas.rs; the Arma side is arma/ai_cas/.
 """
 import argparse
 import json
@@ -27,6 +28,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import brain  # noqa: E402
+import isr  # noqa: E402
 
 ARMA_ADDR = ("127.0.0.1", 49510)
 EVENT_PORT = 49511
@@ -98,8 +100,8 @@ def event_listener(q):
         data, _ = s.recvfrom(65536)
         try:
             msg = json.loads(data.decode())
-            if msg.get("t") == "cas_event":
-                q.put(("event", msg.get("ev"), msg.get("data")))
+            if msg.get("t") in ("cas_event", "isr_event"):
+                q.put(("event", msg.get("ev"), msg.get("data"), msg.get("t")))
         except ValueError:
             pass
 
@@ -119,7 +121,7 @@ class FakeArma:
             self._later(16, "impact", {"miss_m": 4})
 
     def _later(self, s, ev, data=None):
-        threading.Timer(s, lambda: self.q.put(("event", ev, data))).start()
+        threading.Timer(s, lambda: self.q.put(("event", ev, data, "cas_event"))).start()
 
 
 def main():
@@ -134,6 +136,8 @@ def main():
     ap.add_argument("--piper", help="path to piper.exe")
     ap.add_argument("--voice", help="path to a Piper .onnx voice")
     ap.add_argument("--log", default="cas_log.txt")
+    ap.add_argument("--isr", action="store_true", help="buddy nights: calls go to the ISR drone")
+    ap.add_argument("--isr-callsign", default="Overlord")
     a = ap.parse_args()
 
     q = queue.Queue()
@@ -152,13 +156,16 @@ def main():
     else:
         threading.Thread(target=event_listener, args=(q,), daemon=True).start()
 
-    out.run(pilot.start())
+    if a.isr:
+        print(f"ISR mode: calls go to {a.isr_callsign}. Start with '{a.isr_callsign}, launch'.")
+    else:
+        out.run(pilot.start())
 
     if a.text:
         def reader():
             for line in sys.stdin:
-                q.put(("say", line.strip(), None))
-            q.put(("quit", None, None))
+                q.put(("say", line.strip(), None, None))
+            q.put(("quit", None, None, None))
         threading.Thread(target=reader, daemon=True).start()
         print("Type JTAC calls (Ctrl+Z / Ctrl+D to quit).")
     else:
@@ -167,16 +174,28 @@ def main():
 
     while True:
         try:
-            kind, x, data = q.get(timeout=1.0)
+            kind, x, data, src = q.get(timeout=1.0)
         except queue.Empty:
-            out.run(pilot.tick())
+            if not a.isr:
+                out.run(pilot.tick())
             continue
         if kind == "quit":
             break
+        if a.isr:
+            if kind == "say" and x:
+                print(f"JTAC: {x}")
+                task, reply = isr.parse(x)
+                acts = [("send", task)] if task else []
+                out.run(acts + [("say", f"{a.isr_callsign}, {reply}")])
+            elif kind == "event" and src == "isr_event":
+                words = isr.event_words(x, data)
+                if words:
+                    out.run([("say", f"{a.isr_callsign}, {words}"), ("log", {"isr": x, **(data or {})})])
+            continue
         if kind == "say" and x:
             print(f"JTAC: {x}")
             out.run(pilot.hear(x))
-        elif kind == "event":
+        elif kind == "event" and src == "cas_event":
             out.run(pilot.event(x, data))
         out.run(pilot.tick())
 
@@ -206,7 +225,7 @@ def live_ptt(a, q):
         text = " ".join(s.text for s in segs).strip()
         print(f"  (whisper {time.time() - t0:.1f}s)")
         if text:
-            q.put(("say", text, None))
+            q.put(("say", text, None, None))
 
 
 if __name__ == "__main__":

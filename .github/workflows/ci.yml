@@ -18,7 +18,7 @@ jobs:
         run: pip install lupa pyproj
       - name: Python tools
         working-directory: tools
-        run: python -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression -v
+        run: python -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression test_cas_score -v
       - name: Voice service (parser and pilot brain)
         working-directory: voice
         run: python -m unittest discover tests -v
