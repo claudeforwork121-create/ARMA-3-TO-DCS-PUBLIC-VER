@@ -82,6 +82,12 @@ class TestLines(unittest.TestCase):
                      "heading two four zero to three zero zero", "G-B-U twelve", "thirty millimeter", "R-T-B"):
             self.assertIn(part, s)
 
+    def test_military_time(self):
+        self.assertIn("on station until fifteen thirty,", ln.speakable("Hog 11, on station until 1530, ready."))
+        self.assertEqual(ln.mil_time("1500"), "fifteen hundred")
+        self.assertEqual(ln.mil_time("0905"), "zero nine oh five")
+        self.assertEqual(ln.mil_time("0030"), "zero zero thirty")
+
     def test_humanize_self_correction_ends_on_the_right_number(self):
         r = random.Random(0)
         base = ln.speakable("Hog 11, laser 1688, friendlies south 800.")
@@ -144,6 +150,14 @@ class TestBrainUnderStress(unittest.TestCase):
         a2 = self.p.event("taking_fire", {"where": "the treeline north of the target"})
         self.assertTrue(says(a1))
         self.assertEqual(says(a2), [])
+
+    def test_checks_in_with_arma_clock_once(self):
+        p = brain.Pilot(seed=1, mistake_level=0)
+        a = says(p.event("station", {"now": "1450", "until": "1530"}))
+        self.assertEqual(len(a), 1)
+        self.assertIn("on station until 1530, ready for tasking.", a[0])
+        self.assertNotIn("play", a[0])
+        self.assertEqual(says(p.event("station", {"until": "1530"})), [])
 
     def test_say_status(self):
         self.assertEqual(says(self.p.hear("Hog 11, Anvil, say status")), ["Hog 11, holding, ready for tasking."])

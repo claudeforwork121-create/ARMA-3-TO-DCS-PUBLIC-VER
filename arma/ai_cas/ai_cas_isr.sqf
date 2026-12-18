@@ -100,7 +100,7 @@ isr_fnc_launch = {
     isr_uav = _u;
     publicVariable "isr_uav";
     if (!isNil "PROG_fnc_isrConnect") then { [_u] remoteExec ["PROG_fnc_isrConnect", _j] } else { _j connectTerminalToUAV _u };
-    ["up", [["tier", _tier], ["model", _name], ["class", _cls], ["range_km", round (_range / 1000)], ["minutes", _min]]] call isr_fnc_send;
+    ["up", [["tier", _tier], ["model", _name], ["class", _cls], ["range_km", round (_range / 1000)], ["minutes", _min]] + (if (isNil "aicas_fnc_clock") then { [] } else { [["until", [60 * _min] call aicas_fnc_clock]] })] call isr_fnc_send;
     [getPosATL _j, _rad, _alt] call isr_fnc_orbit;
 };
 

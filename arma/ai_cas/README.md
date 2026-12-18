@@ -37,6 +37,7 @@ The DCS bridge isn't needed. Only the extension DLL has to be loaded.
 - **Weapon:** a laser mark means a GBU-12; anything else means a Mk-82. Gun if the task asks for it. The campaign can limit which ones it has (`aicas_allowed`).
 - **Accuracy:** game-tuned errors in `aicas_cfg` (`err_lgb_spot` 3 m, `err_lgb_nospot` 60 m, `err_bomb` 25 m, `err_gun` 12 m). A wrong laser code (a pilot mistake you missed) means no spot and a 60 m miss.
 - **Threats:** an incoming missile makes it flare, break, call "defending" (with the missile's direction and its height), say "clean" or "damaged" 15 s later and go back to holding after 45 s.
+- **Check-in time:** when the jet spawns (or the voice asks with `check_in`) it sends `station` with the Arma clock (`now`) and the military time it has to leave (`until`, from `tos_min`, allowing for a sped-up day); the pilot checks in "on station until fifteen thirty". The ISR drone's `up` event carries `until` the same way.
 - **What the voice hears** (for realistic calls): every event carries `sig` (radio signal from distance and terrain between you and the jet); `taking_fire` with where the shooter is ("the treeline north of the target", checked every 1.5 s from enemy rounds near the jet); `hit` with which engine; `smoke` when a smoke grenade is within 500 m of line 6 during a run; `low_alt` on a gun-run pull-off (Betty's altitude call). First-run check: shoot at the jet with an enemy AA gun and watch for `taking_fire` in the RPT.
 - **Time on station:** 40 min, then "bingo" and RTB.
 

@@ -109,6 +109,20 @@ aicas_fnc_sig = {
     _s max 0.05
 };
 
+aicas_fnc_clock = {
+    // the Arma clock as military time "HHMM", _secs of mission time from now (allows for a sped-up day)
+    params [["_secs", 0]];
+    private _m = round (((dayTime + _secs * timeMultiplier / 3600) mod 24) * 60) mod 1440;
+    private _hh = floor (_m / 60); private _mm = _m mod 60;
+    format ["%1%2", [str _hh, "0" + str _hh] select (_hh < 10), [str _mm, "0" + str _mm] select (_mm < 10)]
+};
+
+aicas_fnc_station = {
+    // tells the voice the Arma time and when the jet has to leave, for the check-in
+    if (isNull aicas_plane || { !alive aicas_plane }) exitWith {};
+    ["station", [["now", [0] call aicas_fnc_clock], ["until", [(aicas_tosEnd - time) max 0] call aicas_fnc_clock]]] call aicas_fnc_send;
+};
+
 aicas_fnc_dirCode = {
     params ["_deg"];
     ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] select ((round (_deg / 45)) mod 8)
@@ -261,6 +275,7 @@ aicas_fnc_spawn = {
     aicas_tosEnd = time + 60 * (aicas_cfg get "tos_min");
     ["SPAWN", [["class", _cls], ["ammo_lgb", "lgb" call aicas_fnc_ammo], ["ammo_bomb", "bomb" call aicas_fnc_ammo], ["ammo_gun", "gun" call aicas_fnc_ammo]]] call aicas_log;
     call aicas_fnc_hold;
+    call aicas_fnc_station;
     _pl
 };
 
@@ -534,7 +549,7 @@ aicas_fnc_onMessage = {
                 case "hold": { aicas_abortRun = true; [] spawn { sleep 0.2; call aicas_fnc_hold } };
                 case "push": { if (!isNil "aicas_task") then { [aicas_task] spawn aicas_fnc_run } };
                 case "rtb": { call aicas_fnc_rtb };
-                case "check_in": { [] spawn aicas_fnc_spawn };
+                case "check_in": { [] spawn { private _new = isNull aicas_plane || { !alive aicas_plane }; call aicas_fnc_spawn; if (!_new) then { call aicas_fnc_station } } };
                 case "sensor": { [_h] spawn aicas_fnc_sensorCmd };
             };
         };

@@ -168,6 +168,11 @@ class FakeArma:
         self.q = q
 
     def on_send(self, msg):
+        if msg.get("cmd") == "check_in":
+            now = time.localtime()
+            m = (now.tm_hour * 60 + now.tm_min + 40) % 1440
+            self._later(1, "station", {"now": time.strftime("%H%M", now), "until": f"{m // 60:02d}{m % 60:02d}"})
+            return
         if msg.get("cmd") == "sensor":
             op = msg.get("op")
             if op in ("slew_dir", "slew_to", "describe"):
@@ -240,7 +245,9 @@ def main():
     if a.isr:
         print(f"ISR mode: calls go to {a.isr_callsign}. Start with '{a.isr_callsign}, launch'.")
     else:
-        out.run(pilot.start())
+        # he checks in when Arma answers with its clock (when he has to leave); without Arma, after a few seconds
+        out.run([("send", {"t": "cas_cmd", "cmd": "check_in"})])
+    checkin_by = time.time() + 8
 
     if a.text:
         def reader():
@@ -258,6 +265,9 @@ def main():
             kind, x, data, src = q.get(timeout=1.0)
         except queue.Empty:
             if not a.isr:
+                if not pilot.checked_in and time.time() > checkin_by:
+                    print("  (no answer from Arma yet: checking in without a time)")
+                    out.run(pilot.start())
                 out.run(pilot.tick())
             continue
         if kind == "quit":

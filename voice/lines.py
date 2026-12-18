@@ -199,8 +199,20 @@ PHON = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
                 "Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu".split()))
 
 
+def mil_time(hhmm):
+    """military time the way it's said: 1530 fifteen thirty, 1500 fifteen hundred, 0905 zero nine oh five"""
+    hh, mm = int(hhmm[:2]), int(hhmm[2:])
+    h = ("zero " + ONES[hh]) if hh < 10 else words(hh)
+    if hh == 0:
+        h = "zero zero"
+    if mm == 0:
+        return h + " hundred"
+    return h + " " + (("oh " + ONES[mm]) if mm < 10 else words(mm))
+
+
 def speakable(text):
     t = text
+    t = re.sub(r"\buntil (\d{4})\b", lambda m: "until " + mil_time(m.group(1)), t)
     # MGRS zone and square: "38T LM" -> "three eight Tango, Lima Mike"
     t = re.sub(r"\b(\d{1,2})([C-X])\s+([A-Z])([A-Z])\b",
                lambda m: digits(m.group(1)) + " " + PHON[m.group(2)] + ", " + PHON[m.group(3)] + " " + PHON[m.group(4)], t)

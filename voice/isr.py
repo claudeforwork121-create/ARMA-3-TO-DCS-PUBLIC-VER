@@ -82,7 +82,9 @@ def event_words(ev, data):
     if ev == "up":
         if d.get("already"):
             return "already up."
-        return f"{d.get('model', 'drone')} up, {d.get('range_km', '?')} K range, {d.get('minutes', '?')} minutes of play time."
+        if d.get("until"):
+            return f"{d.get('model', 'drone')} up, {d.get('range_km', '?')} K range, on station until {d['until']}."
+        return f"{d.get('model', 'drone')} up, {d.get('range_km', '?')} K range."
     if ev == "on_station":
         return "eyes on." if d.get("slew") else "on station."
     if ev == "tracking":

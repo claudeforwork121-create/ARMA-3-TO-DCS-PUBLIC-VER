@@ -81,6 +81,7 @@ class Pilot:
         self.partial = None         # 9-line fields so far, when it came in pieces
         self.capture = None         # last captured target from the pod {"grid": ..., "desc": ...}
         self.capture_mistake = None
+        self.checked_in = False
         self.cs = callsign
         self.jtac = jtac
         self.level = mistake_level
@@ -138,12 +139,14 @@ class Pilot:
         return acts
 
     # ------------------------------------------------------------ outputs
-    def start(self):
-        """Pilot checks in."""
+    def start(self, until=None):
+        """Pilot checks in. until: Arma clock time (military, "1530") he has to leave by, if known."""
         self.state = "HOLDING"
+        self.checked_in = True
+        stay = f"on station until {until}, " if until else ""
         return [("say", f"{self.jtac}, {self.cs}, checking in, one A-10, "
                         "two GBU-12, two Mavericks, 30 millimeter, laser and IR capable, "
-                        "forty minutes play time, ready for tasking.")]
+                        f"{stay}ready for tasking.")]
 
     def _readback(self):
         f = dict(self.task)
@@ -447,6 +450,8 @@ class Pilot:
                 self.sig = max(0.0, min(1.0, float(data["sig"])))
             except (TypeError, ValueError):
                 pass
+        if ev == "station":   # Arma's clock: check in with the time he has to leave (once)
+            return [] if self.checked_in else self.start(data.get("until"))
         if ev in st.SPIKES and not (ev == "defending" and data.get("lost")):
             self.stress.event(ev)
         if ev == "in" and self.state == "INBOUND":

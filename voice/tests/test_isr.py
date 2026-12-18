@@ -41,6 +41,8 @@ class TestISR(unittest.TestCase):
 
     def test_events(self):
         self.assertIn("ScanEagle up", isr.event_words("up", {"model": "ScanEagle", "range_km": 40, "minutes": 90}))
+        self.assertIn("on station until 1630", isr.event_words("up", {"model": "ScanEagle", "range_km": 40, "until": "1630"}))
+        self.assertNotIn("play", isr.event_words("up", {"model": "ScanEagle", "range_km": 40, "minutes": 90}))
         self.assertIn("2 vehicles", isr.event_words("bda", {"vehicles_destroyed": 2, "dead": 3, "enemy_moving": 1}))
         self.assertIn("unable", isr.event_words("cant", {"why": "out of range"}))
         self.assertIsNone(isr.event_words("nonsense", {}))
