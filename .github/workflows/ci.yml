@@ -95,7 +95,13 @@ jobs:
           Get-Content (Join-Path $desk 'Play Long Haul.bat')
           if (-not (Test-Path "$env:LOCALAPPDATA\LongHaul\piper\piper.exe")) { Write-Error "Piper not installed"; exit 1 }
           if (-not (Test-Path "$env:LOCALAPPDATA\LongHaul\config\weapon_map.json")) { Write-Error "bridge config not copied"; exit 1 }
-          Get-ChildItem "$env:LOCALAPPDATA\LongHaul" -Recurse -Depth 2 | Select-Object -First 30 FullName
+          # Piper must actually speak, the same way voice/service.py calls it
+          $piper = "$env:LOCALAPPDATA\LongHaul\piper\piper.exe"
+          $voice = "$env:LOCALAPPDATA\LongHaul\piper\voices\en_US-ryan-medium.onnx"
+          "Anvil, Hog 11, cleared hot." | & $piper --model $voice --output_file "$env:RUNNER_TEMP\say.wav"
+          $len = (Get-Item "$env:RUNNER_TEMP\say.wav").Length
+          Write-Host "Piper wrote $len bytes of speech"
+          if ($len -lt 20000) { Write-Error "Piper produced no speech"; exit 1 }
           exit 0
       - uses: actions/upload-artifact@v4
         with:
