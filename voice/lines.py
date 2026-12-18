@@ -217,6 +217,10 @@ def speakable(text):
     t = re.sub(r"\b(\d{1,2})([C-X])\s+([A-Z])([A-Z])\b",
                lambda m: digits(m.group(1)) + " " + PHON[m.group(2)] + ", " + PHON[m.group(3)] + " " + PHON[m.group(4)], t)
     t = re.sub(r"\b(\d{1,2})([C-X])\b", lambda m: digits(m.group(1)) + " " + PHON[m.group(2)], t)
+    # spelled letters are said in the military alphabet: "TRP C" -> "TRP Charlie", "grid LM" -> "grid Lima Mike"
+    t = re.sub(r"\b(IP|BP|TRP|CP|point|checkpoint|target|objective)\s+([A-Z])\b(?![-\w])",
+               lambda m: m.group(1) + " " + PHON[m.group(2)], t)
+    t = re.sub(r"\bgrid ([A-Z])([A-Z])\b", lambda m: "grid " + PHON[m.group(1)] + " " + PHON[m.group(2)], t)
     # headings are always digit by digit, including "240 to 300"
     t = re.sub(r"\b(heading|headings|bearing)\s+(\d{3})(\s+to\s+)?(\d{3})?",
                lambda m: m.group(1) + " " + digits(m.group(2)) + ((m.group(3) or "") + digits(m.group(4)) if m.group(4) else ""), t)

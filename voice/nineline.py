@@ -147,7 +147,7 @@ REQUIRED = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 
 def _grid(norm):
     # MGRS: optional zone (38 T), 100 km square (L M), 6/8/10 digits. Or digits only. Or TRP n.
-    m = re.search(r"\btrp ([0-9]+|[a-z])\b", norm)
+    m = re.search(r"\btrp ([0-9]+|[a-zA-Z])\b", norm)
     if m:
         return {"trp": m.group(1).upper()}
     m = re.search(r"\b(?:(\d{1,2}) ?([C-X]) )?([A-Z]) ?([A-Z]) (\d{6}|\d{8}|\d{10})\b", norm)

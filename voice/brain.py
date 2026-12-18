@@ -250,6 +250,13 @@ class Pilot:
             return acts + [("send", {"t": "cas_cmd", "cmd": "abort"}), self._s("aborting", f"{self.cs}, aborting."),
                            self._log("abort")]
 
+        # check fire / terminate: stop the attack now, like abort (always answered)
+        if "check_fire" in b or "terminate" in b:
+            word = "check fire" if "check_fire" in b else "terminate"
+            self.state = "HOLDING"
+            return acts + [("send", {"t": "cas_cmd", "cmd": "abort"}), ("say", f"{self.cs}, {word}, copy."),
+                           self._log(word.replace(" ", "_"))]
+
         # flat out defending: sometimes he doesn't answer, or can't right now (never for an abort)
         if self.variety and self.stress_level() >= 0.8:
             r = self.vrng.random()

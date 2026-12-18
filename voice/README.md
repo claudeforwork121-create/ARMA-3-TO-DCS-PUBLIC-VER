@@ -15,6 +15,33 @@ Push-to-talk → Whisper (CPU) → 9-line parser → pilot brain → Arma, with 
 | `lines.py` | His wording: several phrasings per call by stress, swearing (switchable), "uh", self-corrections, radio numbers |
 | `tests/` | Parser, brain, ISR, coaching, stress, lines and sound tests |
 
+## What you can say
+
+Say letters in the military alphabet (Alpha, Bravo, ... "Lima Mike"); numbers digit by digit ("one six eight eight") or naturally ("two thousand one hundred feet"); "niner", "tree" and "fife" are fine. Fumbles, "uh"s and "correction" mid-call are fine too. If he can't make sense of you twice, he tells you how to say it.
+
+**Tasking**
+- 9-line: "Hog 11, Anvil, nine-line follows. IP Alpha, heading two seven zero, six point two, two thousand one hundred feet, two trucks, grid three eight Tango Lima Mike one two three four five six, laser one six eight eight, friendlies south eight hundred, egress north." Line 6 can also be "TRP three" / "TRP Charlie" or "talk-on". Line 7: "laser [code]", "smoke", "IR", "no mark". You can number the lines ("line one IP Alpha, line two ...") or send it in pieces.
+- Restrictions: "final attack heading two four zero to three zero zero", "danger close".
+- After his readback: "readback correct" / "good readback", or fix it: "line six, correction, grid ...". "Say again" makes him repeat it.
+
+**The run**
+- "Continue", "laser on", "cleared hot", "continue dry".
+- Stop it: "abort", "check fire", "terminate". Always answered, even when he's defending.
+- After he's off: "re-attack".
+
+**Talk-on** (line 6 "talk-on", then you see his pod on screen with Ctrl+T)
+- "From your crosshairs, north three hundred", "slew west two hundred meters", "toward me five hundred", "away from me".
+- "Slew to grid ...", "look at TRP three", "look at my position" / "on me".
+- "Zoom in" / "zoom out", "white hot" / "black hot" / "switch to TV", "what do you see".
+- "That's your target" / "capture that", or "not that one" / "wrong target".
+
+**Any time**
+- "Hold" / "holding", "RTB", "say status", "BDA".
+
+**ISR drone nights** (`--isr`, callsign Overlord)
+- "Launch", "orbit [grid / TRP / on me], radius two K, angels five" (or "at three thousand feet").
+- "Slew to ...", "track", "sparkle", "snake", "stop", "BDA", "RTB".
+
 ## How he sounds
 
 The pilot is Piper's **Joe** voice (`en_US-joe-medium`). On top of that:

@@ -82,6 +82,18 @@ class TestLines(unittest.TestCase):
                      "heading two four zero to three zero zero", "G-B-U twelve", "thirty millimeter", "R-T-B"):
             self.assertIn(part, s)
 
+    def test_spelled_letters_use_military_alphabet(self):
+        self.assertIn("T-R-P Charlie", ln.speakable("Hog 11, 2100 feet, TRP C, friendlies south 800."))
+        self.assertIn("I-P Alpha", ln.speakable("pushing from IP A."))
+        self.assertIn("grid Lima Mike one two three", ln.speakable("grid LM 123 456"))
+        self.assertIn("three eight Tango, Lima Mike", ln.speakable("grid 38T LM 123 456"))
+        self.assertIn("T-R-P three", ln.speakable("TRP 3"))
+
+    def test_lettered_trp_is_understood(self):
+        import nineline as nl
+        self.assertEqual(nl._grid(nl.normalize("TRP alpha")), {"trp": "A"})
+        self.assertEqual(nl._grid(nl.normalize("TRP three")), {"trp": "3"})
+
     def test_military_time(self):
         self.assertIn("on station until fifteen thirty,", ln.speakable("Hog 11, on station until 1530, ready."))
         self.assertEqual(ln.mil_time("1500"), "fifteen hundred")
@@ -125,6 +137,14 @@ class TestBrainUnderStress(unittest.TestCase):
         self.p.event("defending", {})
         for _ in range(30):
             self.assertIn(("send", {"t": "cas_cmd", "cmd": "abort"}), self.p.hear("abort abort abort"))
+
+    def test_check_fire_and_terminate_stop_the_attack(self):
+        self.p.event("defending", {})
+        for call, word in (("Hog 11, check fire, check fire", "check fire"), ("Hog 11, terminate", "terminate")):
+            for _ in range(10):
+                a = self.p.hear(call)
+                self.assertIn(("send", {"t": "cas_cmd", "cmd": "abort"}), a)
+                self.assertIn(f"Hog 11, {word}, copy.", says(a))
 
     def test_sometimes_too_busy_to_answer(self):
         self.p.event("defending", {})
