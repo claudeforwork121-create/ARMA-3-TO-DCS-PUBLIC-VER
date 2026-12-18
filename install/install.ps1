@@ -10,8 +10,10 @@
     3. Piper (text to speech) and the en_US-ryan-medium voice.
     4. The newest bridge_x64.dll (@bridge) and @long_haul mod from the repo's "latest" release.
     5. The bridge's config files (transform.json, weapon_map.json) where the DLL looks for them.
-    6. PMC Georgia terrain: unpacks any pmc_*.7z it finds in Downloads, Desktop, OneDrive or a
-       USB stick into Arma (installs 7-Zip with winget if needed).
+    6. PMC Georgia terrain: unpacks the Georgia map and PMC's support packs (pmc_georgia_*,
+       pmc_terrain_data, pmc_terrain_clutter, ags_build / ags_inds / ags_port) from Downloads,
+       Desktop, OneDrive or a USB stick into Arma (installs 7-Zip with winget if needed).
+       Other PMC maps you may have downloaded are left alone.
     7. Checks which Steam Workshop mods from docs\Arma Preset - *.html are still missing.
     8. Makes launchers (in the repo folder and in a "Long Haul" folder on your Desktop):
          Play Long Haul          Arma with every mod loaded, BattlEye off (needed for @bridge)
@@ -229,12 +231,19 @@ Ok "bridge config (transform.json, weapon_map.json) in $LH\config"
 
 # ------------------------------------------------------------------ 5. Georgia terrain
 Step "PMC Georgia terrain"
+# the Georgia maps and PMC's support packs only (PMC's AGS packs are named ags_*.7z)
+$TerrainWanted = '^(pmc_georgia_.*|pmc_terrain_data.*|pmc_terrain_clutter.*|ags_(build|inds|port).*)\.(7z|zip)$'
 $archives = @()
+$skipped = @()
 foreach ($d in $SearchDirs) {
-    $archives += Get-ChildItem -Path $d -Filter 'pmc_*.7z' -File -Recurse -Depth 2 -ErrorAction SilentlyContinue
-    $archives += Get-ChildItem -Path $d -Filter 'pmc_*.zip' -File -Recurse -Depth 2 -ErrorAction SilentlyContinue
+    foreach ($pat in 'pmc_*.7z', 'pmc_*.zip', 'ags_*.7z', 'ags_*.zip') {
+        foreach ($f in Get-ChildItem -Path $d -Filter $pat -File -Recurse -Depth 2 -ErrorAction SilentlyContinue) {
+            if ($f.Name -match $TerrainWanted) { $archives += $f } else { $skipped += $f.Name }
+        }
+    }
 }
 $archives = $archives | Sort-Object Name -Unique
+if ($skipped) { Info "not needed, left alone: $(($skipped | Sort-Object -Unique) -join ', ')" }
 $sz = $null
 foreach ($p in "$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") { if (Test-Path $p) { $sz = $p } }
 if ($archives -and -not $sz -and -not $Offline -and (Get-Command winget -ErrorAction SilentlyContinue)) {
@@ -250,6 +259,10 @@ foreach ($a in $archives) {
     if (-not $sz -and $a.Extension -eq '.7z') { Warn "Can't unpack $($a.Name): install 7-Zip (7-zip.org) and run this again."; continue }
     $x = Join-Path $env:TEMP "lh_terrain_$(Get-Random)"
     if ($a.Extension -eq '.zip') { Expand-Archive $a.FullName $x -Force } else { & $sz x $a.FullName "-o$x" -y | Out-Null }
+    if ($LASTEXITCODE -ne 0 -and $a.Extension -eq '.7z') {
+        Warn "$($a.Name) didn't unpack (7-Zip error $LASTEXITCODE). Usually the download isn't finished: check qBittorrent shows 100%, then run this again."
+        Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue; continue
+    }
     # the archive holds either an @folder, or an addons folder somewhere inside
     $at = Get-ChildItem $x -Recurse -Directory -Filter '@*' | Select-Object -First 1
     $src = if ($at) { $at.FullName } else { $ad = Get-ChildItem $x -Recurse -Directory -Filter 'addons' | Select-Object -First 1; if ($ad) { Split-Path $ad.FullName } else { $null } }
@@ -261,7 +274,7 @@ foreach ($a in $archives) {
     $terrainMods += $target
 }
 # already-installed PMC folders from an earlier run
-$terrainMods += Get-ChildItem $Arma -Directory -Filter '@pmc_*' -ErrorAction SilentlyContinue | ForEach-Object FullName
+$terrainMods += Get-ChildItem $Arma -Directory -ErrorAction SilentlyContinue | Where-Object { "$($_.Name.TrimStart('@')).7z" -match $TerrainWanted } | ForEach-Object FullName
 $terrainMods = $terrainMods | Select-Object -Unique
 if (-not ($terrainMods | Where-Object { $_ -match 'tskhinvali|sokhumi|georgia' })) {
     Warn "No PMC Georgia terrain yet. Download pmc_georgia_tskhinvali_v0.1.7z and PMC Terrain Data from pmctactical.org/arma3/downloads.php (torrent) into Downloads, then run this again."
