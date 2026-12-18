@@ -2,7 +2,7 @@
 
 A DCS pilot flies CAS for Arma players: his jet, weapons and the JTAC's laser are shared between the two games. Full plan: `DCS-Arma Bridge Design.md`.
 
-**PC back? Start with `FIRST BOOT.md`.**
+**Install:** import the two Steam presets in `docs\`, then double-click **`install\Install Long Haul.bat`** (`install/README.md`). **First night:** `FIRST BOOT.md`.
 
 ## Status
 

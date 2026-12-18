@@ -60,7 +60,7 @@ fn start(ctx: Context, dir: String, listen: u16, dcs_host: String, dcs_port: u16
     if g.is_some() {
         return "already running".into();
     }
-    let base = Path::new(&dir).join("bridge");
+    let base = config_dir(&dir);
     let tf = match Transform::load(base.join("transform.json")) {
         Ok(t) => t,
         Err(e) => return format!("error: transform.json: {e}"),
@@ -162,5 +162,35 @@ fn cas_stop() -> String {
             "stopped".into()
         }
         Err(_) => "error: lock poisoned".into(),
+    }
+}
+
+/// Where transform.json and weapon_map.json live: the mission's bridge\ folder (Eden test
+/// missions), else %LOCALAPPDATA%\LongHaul\config (put there by install\install.ps1, used when
+/// the bridge runs from the @long_haul mod, e.g. inside Antistasi), else <game dir>\@bridge\config.
+fn config_dir(mission_dir: &str) -> std::path::PathBuf {
+    let mut c = vec![Path::new(mission_dir).join("bridge")];
+    if let Ok(l) = std::env::var("LOCALAPPDATA") {
+        c.push(Path::new(&l).join("LongHaul").join("config"));
+    }
+    c.push(Path::new("@bridge").join("config"));
+    c.iter().find(|p| p.join("transform.json").is_file()).cloned().unwrap_or_else(|| c[0].clone())
+}
+
+#[cfg(test)]
+mod config_tests {
+    #[test]
+    fn mission_folder_wins_then_localappdata() {
+        let t = std::env::temp_dir().join(format!("lh_cfg_{}", std::process::id()));
+        let mission = t.join("mission");
+        let local = t.join("local");
+        std::fs::create_dir_all(mission.join("bridge")).unwrap();
+        std::fs::create_dir_all(local.join("LongHaul").join("config")).unwrap();
+        std::fs::write(local.join("LongHaul").join("config").join("transform.json"), "{}").unwrap();
+        std::env::set_var("LOCALAPPDATA", &local);
+        assert_eq!(super::config_dir(mission.to_str().unwrap()), local.join("LongHaul").join("config"));
+        std::fs::write(mission.join("bridge").join("transform.json"), "{}").unwrap();
+        assert_eq!(super::config_dir(mission.to_str().unwrap()), mission.join("bridge"));
+        let _ = std::fs::remove_dir_all(&t);
     }
 }

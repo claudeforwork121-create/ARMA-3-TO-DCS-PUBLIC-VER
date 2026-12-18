@@ -10,41 +10,23 @@ Nothing in this project has run inside Arma or DCS yet. Expect a few fixes on th
 - Install Python 3.11 (python.org, tick **Add to PATH**) and TeamSpeak 3 (for ACRE2).
 - Download PMC Georgia Tskhinvali (torrent, 1 GB) from pmctactical.org: `docs/Georgia Terrain.md`.
 
-## 1. Mods and the DLL (20 min plus downloads)
+## 1. Install (about 30 min, mostly downloads)
 
-1. Arma 3 Launcher → **Mods → Preset → Import** both `docs/Arma Preset - Shared.html` and `docs/Arma Preset - Client Only.html`. Let Steam finish.
-2. GitHub → **ARMA-3-TO-DCS-PUBLIC-VER** repo → **Actions** → latest green **CI** run → download **bridge-dll-windows**. (The private repo's Actions are turned off for billing reasons; the public one builds the same DLL.)
-3. Launcher → **Parameters → BattlEye: OFF**.
+1. Arma 3 Launcher → **Mods → Preset → Import** both `docs\Arma Preset - Shared.html` and `docs\Arma Preset - Client Only.html`. Let Steam finish.
+2. Put the PMC Georgia terrain .7z files in Downloads (`docs/Georgia Terrain.md`).
+3. Double-click **`install\Install Long Haul.bat`**. It installs Python if needed, the voice packages and Whisper model, Piper and its voice, `@bridge`, `@long_haul` and the terrain, then makes the launchers in a **Long Haul** folder on the Desktop. Fix any TODO it lists and run it again.
 
-## 2. Test mission
+## 2. Self-test (5 min)
 
-In Eden on **Chernarus 2020** (or Altis for a quick look): one BLUFOR player on open ground. Save it as `firstboot`. For the campaign test, also add:
-- markers `camp_main` (a far corner) and `camp_fob` (near you)
-- two crates named `camp_main_box` and `camp_fob_box`
+**Play Long Haul** → Editor → any map → one BLUFOR player → Play. Turn on **Addon Options → Operation Long Haul → Run in any mission**. The self-test runs by itself a few seconds in, or press **Ctrl+Shift+F9**. **Paste the PASS / WARN / FAIL list (it's on your clipboard) to Claude.** FAILs get fixed first. WARNs are usually a class-name swap.
 
-## 3. One command
+## 3. (old manual way, only if the installer can't run)
 
-From the repo folder in PowerShell:
-
-```
-powershell -ExecutionPolicy Bypass -File tools\pc_setup.ps1 -DllZip "$env:USERPROFILE\Downloads\bridge-dll-windows.zip" -Mission "<the firstboot mission folder>" -AiCas -Campaign -Voice -SelfTest
-```
-
-It installs `@bridge\bridge_x64.dll`, copies the bridge, AI CAS, ISR, progression, campaign and self-test scripts into the mission, installs the voice packages, runs every Python test, then waits while you:
-
-4. Enable `@bridge` in the Launcher (**Mods → … → Add local mod →** `<Arma 3>\@bridge`), start Arma, open `firstboot`, press **Play**.
-5. Wait for the **SELF-TEST** hint (about 5 s). Press Enter in PowerShell.
-
-Result: `selftest_result.txt` in the repo folder. **Paste it to Claude.** FAILs get fixed first. WARNs are usually a class-name swap.
+`tools\pc_setup.ps1 -DllZip <zip> -Mission <folder> -AiCas -Campaign -Voice -SelfTest` still works for an Eden mission folder.
 
 ## 4. AI pilot, text mode (15 min)
 
-With the mission still running:
-
-```
-cd voice
-python service.py --text
-```
+With the mission still running, open a command prompt in the repo's `voice` folder and run `python service.py --text` (or skip Arma entirely with **Practice (no Arma)**).
 
 Type a 9-line on a 6-digit grid about 2 km from you, `readback correct`, wait for "in from the …", then `cleared hot`. Watch the A-10 make the run. Then:
 
@@ -56,19 +38,11 @@ Then a talk-on: press **Ctrl+T** to see his pod. Send a 9-line with "talk-on" as
 
 ## 5. AI pilot, voice (15 min)
 
-Download Piper (Windows zip) and one voice (`en_US-ryan-medium.onnx` + `.onnx.json`) from github.com/rhasspy/piper releases into `C:\piper`.
-
-```
-python service.py --piper C:\piper\piper.exe --voice C:\piper\en_US-ryan-medium.onnx --ptt "caps lock"
-```
-
-Hold Caps Lock and talk. The first run downloads Whisper's `small.en` model (~500 MB).
+Double-click **AI Pilot**. Hold Caps Lock and talk.
 
 ## 6. ISR drone (10 min)
 
-```
-python service.py --text --isr
-```
+**AI Pilot - drone (buddy night)**, or `python service.py --text --isr` to type.
 
 `Overlord, launch` → `orbit my position` → `slew TRP 3` or a grid → `track` → `BDA` → `RTB`.
 
@@ -79,7 +53,7 @@ python service.py --text --isr
 3. Kill house (`arma/killhouse/README.md`).
 4. Replays: Drewski Replay Tools → **Mission recorder** → `firstboot\mission.sqm` → **Install recorder**. Play, then **Replay converter** on the RPT.
 5. Campaign in Eden (`arma/campaign/README.md`): haul one crate, request one vehicle, start "Establish the FOB" from the box and clear it.
-6. **The real thing, Antistasi Ultimate:** download **long-haul-mod** from the same Actions run, add `@long_haul` as a local mod, and follow `mod/README.md` (lobby settings, HQ, then "Establish Main here").
+6. **The real thing, Antistasi Ultimate:** Play Long Haul already loads `@long_haul`. Follow `mod/README.md` for the lobby settings, the HQ, then "Establish Main here".
 
 ## Known gaps (not fixable before the PC is back)
 

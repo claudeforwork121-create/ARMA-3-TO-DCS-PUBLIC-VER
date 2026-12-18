@@ -59,12 +59,15 @@ jobs:
           workspaces: |
             extension
             phase0/extension
-      - name: Check pc_setup.ps1 parses
+      - name: Check pc_setup.ps1 and install.ps1 parse
         shell: pwsh
         run: |
           $err = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/tools/pc_setup.ps1", [ref]$null, [ref]$err) | Out-Null
-          if ($err) { $err | ForEach-Object { Write-Error $_.ToString() }; exit 1 }
+          foreach ($f in "tools/pc_setup.ps1", "install/install.ps1") {
+            [System.Management.Automation.Language.Parser]::ParseFile("$PWD/$f", [ref]$null, [ref]$err) | Out-Null
+            if ($err) { $err | ForEach-Object { Write-Error "$f $($_.ToString())" }; exit 1 }
+          }
+          Get-Help ./install/install.ps1 | Out-Null
           Get-Help ./tools/pc_setup.ps1 | Out-Null
       - name: Test on Windows
         working-directory: extension
@@ -78,6 +81,22 @@ jobs:
           Copy-Item extension/target/release/bridge.dll out/phase1/@bridge/bridge_x64.dll
           Copy-Item phase0/extension/target/release/bridge.dll out/phase0/@bridge/bridge_x64.dll
           "Built from $env:GITHUB_SHA on $(Get-Date -Format o)" | Set-Content out/BUILD.txt
+      - name: Run the installer against a fake Arma folder
+        shell: powershell
+        run: |
+          $fake = "$env:RUNNER_TEMP\Arma 3"
+          New-Item -ItemType Directory -Force $fake | Out-Null
+          Set-Content "$fake\arma3_x64.exe" 'not really arma'
+          ./install/install.ps1 -ArmaDir $fake -NoPause -SkipModel
+          $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Long Haul'
+          foreach ($f in 'Play Long Haul.bat', 'AI Pilot.bat', 'Practice (no Arma).bat') {
+            if (-not (Test-Path (Join-Path $desk $f))) { Write-Error "launcher missing: $f"; exit 1 }
+          }
+          Get-Content (Join-Path $desk 'Play Long Haul.bat')
+          if (-not (Test-Path "$env:LOCALAPPDATA\LongHaul\piper\piper.exe")) { Write-Error "Piper not installed"; exit 1 }
+          if (-not (Test-Path "$env:LOCALAPPDATA\LongHaul\config\weapon_map.json")) { Write-Error "bridge config not copied"; exit 1 }
+          Get-ChildItem "$env:LOCALAPPDATA\LongHaul" -Recurse -Depth 2 | Select-Object -First 30 FullName
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
           name: bridge-dll-windows
@@ -91,11 +110,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Copy the scripts into the addon
         run: |
-          for d in ai_cas campaign progression; do
+          for d in ai_cas campaign progression selftest bridge; do
             rm -rf "mod/addons/main/$d"
             cp -r "arma/$d" "mod/addons/main/$d"
             find "mod/addons/main/$d" -name '*.md' -delete
           done
+          cp config/transform.json config/weapon_map.json mod/addons/main/bridge/
       - name: Install HEMTT (release download, no API call)
         run: |
           curl -fsSL -o /tmp/hemtt.zip https://github.com/BrettMayson/HEMTT/releases/latest/download/linux-x64.zip
@@ -115,3 +135,29 @@ jobs:
         with:
           name: long-haul-mod
           path: out/
+
+  release:
+    name: Publish the "latest" release (installer downloads)
+    needs: [python-lua, rust, windows-dll, mod]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: Zip
+        run: |
+          ls -R art | head -40
+          (cd art/bridge-dll-windows && zip -qr ../../bridge-dll-windows.zip .)
+          (cd art/long-haul-mod && zip -qr ../../long-haul-mod.zip .)
+          ls -la *.zip
+      - name: Replace the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create latest bridge-dll-windows.zip long-haul-mod.zip --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Latest build" --prerelease \
+            --notes "Built from ${GITHUB_SHA::7}. install\\Install Long Haul.bat downloads these for you."

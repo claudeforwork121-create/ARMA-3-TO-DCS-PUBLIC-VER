@@ -17,6 +17,7 @@
     Output: [SELFTEST] lines in the RPT, a summary hint, and the full report on the
     clipboard (paste it to Claude). tools\pc_setup.ps1 -SelfTest collects it for you.
 */
+if (isNil "LH_root") then { LH_root = "" };   // "\lh\main\" when run from the @long_haul mod
 private _res = [];
 private _add = { params ["_lvl", "_what", ["_detail", ""]]; _res pushBack [_lvl, _what, _detail]; diag_log text format ["[SELFTEST]|%1|%2|%3", _lvl, _what, _detail] };
 private _isPatch = { params ["_list"]; private _f = ""; { if (_f == "" && { isClass (configFile >> "CfgPatches" >> _x) }) then { _f = _x } } forEach _list; _f };
@@ -113,8 +114,8 @@ if (_jet == "") then { ["FAIL", "AI CAS aircraft", "no A-10 and no vanilla Wipeo
 // scenario and kill house class lists, if the mission has them
 {
     _x params ["_file", "_what"];
-    if (fileExists _file) then {
-        private _m = call compile preprocessFileLineNumbers _file;
+    if (fileExists (LH_root + _file)) then {
+        private _m = call compile preprocessFileLineNumbers (LH_root + _file);
         if (_m isEqualType createHashMap) then {
             {
                 private _role = _x;
@@ -152,9 +153,10 @@ private _scripts = [
 ];
 private _found = 0;
 {
-    if (fileExists _x) then {
+    private _f = if ((_x select [0, 6]) == "bellum" || { _x == "ops_graphics_markers.sqf" }) then { _x } else { LH_root + _x };
+    if (fileExists _f) then {
         _found = _found + 1;
-        private _txt = preprocessFileLineNumbers _x;
+        private _txt = preprocessFileLineNumbers _f;
         compile _txt;   // a syntax error shows as an "Error" line in the RPT right here
         if (_txt == "") then { ["FAIL", "script " + _x, "empty after preprocessing"] call _add } else {
             ["PASS", "script " + _x, "found; compile check passed (watch the RPT for 'Error' lines just above this one)"] call _add;
@@ -164,11 +166,12 @@ private _found = 0;
 if (_found == 0) then { ["WARN", "mission scripts", "none of the project's scripts are in this mission (run pc_setup.ps1 with -Mission)"] call _add };
 
 {
-    if (fileExists _x) then {
-        private _t = loadFile _x;
+    private _f = LH_root + _x;
+    if (fileExists _f) then {
+        private _t = loadFile _f;
         if (_t find "{" < 0) then { ["FAIL", "config " + _x, "unreadable or not JSON"] call _add } else { ["PASS", "config " + _x, format ["%1 bytes", count _t]] call _add };
     } else {
-        if (fileExists "bridge\bridge_init.sqf") then { ["FAIL", "config " + _x, "missing: the bridge won't start without it"] call _add };
+        if (fileExists (LH_root + "bridge\bridge_init.sqf")) then { ["FAIL", "config " + _x, "missing: the bridge won't start without it"] call _add };
     };
 } forEach ["bridge\transform.json", "bridge\weapon_map.json"];
 
@@ -180,8 +183,8 @@ if (fileExists "cba_settings.sqf") then {
 };
 
 // what each DCS weapon will spawn as in this mod set (same rules as bridge_fnc_resolveAmmo)
-if (fileExists "bridge\weapon_map.json") then {
-    private _t = loadFile "bridge\weapon_map.json";
+if (fileExists (LH_root + "bridge\weapon_map.json")) then {
+    private _t = loadFile (LH_root + "bridge\weapon_map.json");
     private _rows = _t regexFind ["""([A-Za-z0-9_\*]+)"":\s*\{""arma"":\s*""([^""]+)""", 0];
     {
         private _key = (_x select 1) select 0;
@@ -210,9 +213,9 @@ if (fileExists "bridge\weapon_map.json") then {
 };
 
 // ------------------------------------------------------------ 5. terrain note
-if (fileExists "bridge\bridge_init.sqf" && { ["tskhinvali", toLower worldName] call BIS_fnc_inString || { ["sokhumi", toLower worldName] call BIS_fnc_inString } || { ["georgia", toLower worldName] call BIS_fnc_inString } }) then {
+if (fileExists (LH_root + "bridge\bridge_init.sqf") && { ["tskhinvali", toLower worldName] call BIS_fnc_inString || { ["sokhumi", toLower worldName] call BIS_fnc_inString } || { ["georgia", toLower worldName] call BIS_fnc_inString } }) then {
     ["PASS", "terrain", format ["%1 is a real-world Georgia map. Next: calibrate (README) until RMS < 5 m", worldName]] call _add;
-} else { if (fileExists "bridge\bridge_init.sqf") then {
+} else { if (fileExists (LH_root + "bridge\bridge_init.sqf")) then {
     ["WARN", "terrain", format ["map is %1. The DCS bridge assumes an Arma map matching the 16 km Gori box; until that exists, bombs land at the right coordinates on different ground. Use PMC Georgia Tskhinvali (docs/Georgia Terrain.md)", worldName]] call _add;
 } };
 

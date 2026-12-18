@@ -1,25 +1,41 @@
 /*
-    LH_fnc_postInit  -  starts Operation Long Haul inside Antistasi Ultimate (every machine).
+    LH_fnc_postInit  -  starts Operation Long Haul from the @long_haul mod (every machine).
 
     - A mission that carries its own copy of the scripts (an Eden test mission set up by
       tools\pc_setup.ps1) wins: the mod stays out of the way.
-    - Otherwise it waits for Antistasi's server setup (serverInitDone, set by Antistasi's
-      fn_initServer.sqf), then runs progression, the AI CAS pilot, the ISR drone, the pod view
-      and the campaign from this addon (LH_root = "\lh\main\").
-    - Without Antistasi it does nothing, unless the mission sets LH_force = true in its init.sqf.
-    - Survivability (ACE medical) settings are applied on the server, same values as
+    - Inside Antistasi Ultimate it waits for Antistasi's server setup (serverInitDone, set by
+      Antistasi's fn_initServer.sqf). In any other mission it starts only with the Addon Option
+      "Run in any mission" (or LH_force = true in that mission's init.sqf).
+    - Then it runs progression, the AI CAS pilot, the ISR drone, the pod view, the campaign
+      (Addon Option "Campaign") and the DCS bridge (Addon Option "Connect to DCS"),
+      all from this addon (LH_root = "\lh\main\").
+    - Survivability (ACE medical) settings are forced on the server: same values as
       arma\campaign\cba_settings.sqf.
+    - Ctrl+Shift+F9 runs the self-test any time; it also runs once at start (Addon Option).
 */
-if (fileExists "campaign\camp_init.sqf" || { fileExists "ai_cas\ai_cas_init.sqf" }) exitWith {
-    diag_log text "[LH] the mission has its own copy of the Long Haul scripts; the mod stays idle";
-};
 LH_root = "\lh\main\";
 
+if (hasInterface && { !isNil "CBA_fnc_addKeybind" }) then {
+    // 67 = F9.  [shift, ctrl, alt]
+    ["Operation Long Haul", "lh_selftest", "Run the self-test", { [] execVM (LH_root + "selftest\selftest.sqf"); true }, "", [67, [true, true, false]]] call CBA_fnc_addKeybind;
+};
+
+if (fileExists "campaign\camp_init.sqf" || { fileExists "ai_cas\ai_cas_init.sqf" }) exitWith {
+    LH_root = "";
+    diag_log text "[LH] the mission has its own copy of the Long Haul scripts; the mod stays idle";
+};
+
 [] spawn {
-    private _anti = isClass (configFile >> "CfgPatches" >> "A3A_core") || { isClass (configFile >> "CfgPatches" >> "a3a_core") };
-    private _t = time + 60;
-    waitUntil { sleep 1; !isNil "serverInitDone" || { !isNil "LH_force" } || { !_anti && { time > _t } } };
-    if (isNil "serverInitDone" && { isNil "LH_force" }) exitWith { diag_log text "[LH] no Antistasi running and LH_force not set: not starting" };
+    private _anti = isClass (configFile >> "CfgPatches" >> "A3A_core");
+    private _any = missionNamespace getVariable ["LH_setting_anyMission", false] || { !isNil "LH_force" };
+    if (!_anti && { !_any }) exitWith {
+        diag_log text "[LH] not Antistasi and 'Run in any mission' is off: idle";
+        if (hasInterface && { missionNamespace getVariable ["LH_setting_selftestOnStart", true] }) then {
+            sleep 8;
+            systemChat "Long Haul is idle here (not Antistasi). Addon Options > Operation Long Haul > Run in any mission. Ctrl+Shift+F9 = self-test.";
+        };
+    };
+    if (_anti && { !_any }) then { waitUntil { sleep 1; !isNil "serverInitDone" } };
     diag_log text format ["[LH] starting (antistasi=%1)", !isNil "serverInitDone"];
 
     if (isServer && { !isNil "CBA_settings_fnc_set" }) then {
@@ -40,6 +56,11 @@ LH_root = "\lh\main\";
     [] execVM (LH_root + "ai_cas\ai_cas_init.sqf");
     [] execVM (LH_root + "ai_cas\ai_cas_isr.sqf");
     [] execVM (LH_root + "ai_cas\ai_cas_view.sqf");
+    if (missionNamespace getVariable ["LH_setting_dcs", false]) then { [] execVM (LH_root + "bridge\bridge_init.sqf") };
     sleep 1;
-    [] execVM (LH_root + "campaign\camp_init.sqf");
+    if (missionNamespace getVariable ["LH_setting_campaign", true]) then { [] execVM (LH_root + "campaign\camp_init.sqf") };
+    if (hasInterface && { missionNamespace getVariable ["LH_setting_selftestOnStart", true] }) then {
+        sleep 10;
+        [] execVM (LH_root + "selftest\selftest.sqf");
+    };
 };

@@ -14,9 +14,7 @@ Antistasi Ultimate's missions ship packed inside its mod, so there's no `init.sq
 
 ## Get it
 
-GitHub → **ARMA-3-TO-DCS-PUBLIC-VER** → **Actions** → latest green CI run → artifact **long-haul-mod**. Unzip it so you have `<anywhere>\@long_haul\addons\lh_main.pbo`. The CI builds it with HEMTT from `mod/` plus `arma/ai_cas`, `arma/campaign` and `arma/progression`.
-
-Arma 3 Launcher → **Mods → … → Add local mod →** `@long_haul`. Load it together with CBA_A3, ACE3, RHS, Antistasi Ultimate and `@bridge` (the AI pilot needs the DLL; BattlEye off).
+`install\Install Long Haul.bat` downloads the newest build from the repo's **latest** release and puts it in `<Arma 3>\@long_haul`. **Play Long Haul** loads it. By hand: GitHub → Releases → **latest** → `long-haul-mod.zip`.
 
 ## First Antistasi session
 

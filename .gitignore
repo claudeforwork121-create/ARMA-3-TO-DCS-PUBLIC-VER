@@ -9,3 +9,9 @@ mod/.hemttout/
 mod/addons/main/ai_cas/
 mod/addons/main/campaign/
 mod/addons/main/progression/
+mod/addons/main/selftest/
+mod/addons/main/bridge/
+/Play Long Haul.bat
+/AI Pilot*.bat
+/Practice (no Arma).bat
+/Debrief last session.bat
