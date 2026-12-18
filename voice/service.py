@@ -7,9 +7,15 @@ Modes:
   python service.py --isr               buddy nights: your calls task the ISR drone instead of the jet
 
 Live mode packages (Windows, Python 3.10+):
-  pip install faster-whisper sounddevice numpy keyboard
-  Piper: download piper.exe and one voice (.onnx + .json) from the Piper releases page,
-  then pass --piper path\\to\\piper.exe --voice path\\to\\voice.onnx
+  pip install faster-whisper sounddevice numpy scipy keyboard piper-tts
+  Voice: --voice path\\to\\en_US-joe-medium.onnx (the pilot), --betty-voice path\\to\\en_US-amy-medium.onnx
+  (the jet's voice warnings); --piper path\\to\\piper.exe is only needed if piper-tts isn't installed.
+  The install\\ script sets all of this up and makes the launchers.
+
+How he sounds (radio_fx.py): oxygen mask, cockpit noise, radio; his stress (stress.py) rises with
+what happens in Arma and eases off over about a minute; lines.py words his calls. --swearing off
+keeps it clean; --fx off gives the plain voice. Your own Betty clips: put warning.wav, altitude.wav,
+pull_up.wav, fire_left.wav, fire_right.wav, bingo.wav in --betty-dir (default %LOCALAPPDATA%\\LongHaul\\betty).
 
 Link to Arma (design section 9): the service sends JSON to UDP 127.0.0.1:49510 (the bridge
 extension's AI CAS port) and listens on UDP 127.0.0.1:49511 for events {"t":"cas_event","ev":...}.
@@ -19,6 +25,7 @@ import argparse
 import json
 import os
 import queue
+import random
 import socket
 import subprocess
 import sys
@@ -30,6 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import brain  # noqa: E402
 import isr  # noqa: E402
 import coach  # noqa: E402
+import lines  # noqa: E402
 
 ARMA_ADDR = ("127.0.0.1", 49510)
 EVENT_PORT = 49511
@@ -44,16 +52,43 @@ WHISPER_PROMPT = ("Hog 11, Anvil, nine-line follows. IP Alpha, heading 270, offs
 
 
 class Output:
-    def __init__(self, piper=None, voice=None, logfile=None):
+    def __init__(self, piper=None, voice=None, logfile=None, betty_voice=None, betty_dir=None, fx=True,
+                 variety=True, ground=False):
         self.piper = piper
         self.voice = voice
         self.log = open(logfile, "a", encoding="utf-8") if logfile else None
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.pilot = None          # set by main(): stress level and cockpit context come from the brain
+        self.variety = variety
+        self.rng = random.Random()
+        self.radio = None
+        self.v = None
+        if voice and fx:
+            try:
+                import radio_fx  # noqa: WPS433 (needs numpy + scipy)
+                self.v = radio_fx.Voice(voice, piper)
+                bv = None
+                if betty_voice and os.path.exists(betty_voice):
+                    try:
+                        bv = radio_fx.Voice(betty_voice, piper)
+                    except Exception as e:
+                        print(f"  (Betty voice not loaded: {e})")
+                # the drone operator sits in a ground station: no mask, no cockpit, no Betty
+                self.radio = radio_fx.Radio(self.v, mask=not ground, cockpit=not ground,
+                                            betty=None if ground else bv, betty_dir=None if ground else betty_dir)
+                self.radio.tract()   # warm up now, not on the first call
+            except Exception as e:  # fall back to plain Piper with a simple radio filter
+                print(f"  (voice effects off: {e})")
+                self.radio = None
 
-    def run(self, actions):
+    def run(self, actions, reply=False):
+        first_say = True
         for kind, payload in actions:
             if kind == "say":
                 print(f"  PILOT: {payload}")
+                if reply and first_say and self.variety:
+                    time.sleep(self.reply_delay())
+                first_say = False
                 self.speak(payload)
             elif kind == "send":
                 print(f"  -> ARMA {json.dumps(payload)}")
@@ -64,13 +99,32 @@ class Output:
                 if self.log:
                     self.log.write(line + "\n"); self.log.flush()
 
+    def stress(self):
+        return self.pilot.stress_level() if self.pilot else 0.0
+
+    def reply_delay(self):
+        """a person needs a moment to answer; less when he's wound up"""
+        s = self.stress()
+        return self.rng.uniform(0.5, 1.2) * (1 - 0.6 * s)
+
     def speak(self, text):
-        if not (self.piper and self.voice):
+        if not self.voice:
             return
-        wav = os.path.join(tempfile.gettempdir(), "cas_pilot.wav")
         try:
+            if self.radio:
+                s = self.stress()
+                ctx = self.pilot.voice_ctx() if self.pilot else {}
+                t = lines.speakable(text)
+                if self.variety:
+                    t = lines.humanize(t, s, self.rng)
+                import radio_fx  # noqa: WPS433
+                radio_fx.play(self.radio.render(t, s, ctx), self.radio.sr)
+                return
+            if not self.piper:
+                return
+            wav = os.path.join(tempfile.gettempdir(), "cas_pilot.wav")
             subprocess.run([self.piper, "--model", self.voice, "--output_file", wav],
-                           input=text.encode(), check=True, capture_output=True)
+                           input=lines.speakable(text).encode(), check=True, capture_output=True)
             import sounddevice as sd  # noqa: WPS433
             import wave
             import numpy as np
@@ -122,13 +176,20 @@ class FakeArma:
                 wrong = bool(msg.get("wrong"))
                 self._later(1, "captured", {"desc": "a car" if wrong else "a truck", "grid": "123460" if wrong else "123456", "wrong": wrong})
             return
+        sig = {"sig": round(random.uniform(0.45, 1.0), 2)}
         if msg.get("t") == "cas_task":
-            self._later(6, "in")
+            self._later(6, "in", sig)
+            if random.random() < 0.2:
+                self._later(3, "taking_fire", {"where": random.choice(
+                    ["the treeline north of the target", "the buildings east of the target", "the ridge south of your position"])})
         elif msg.get("cmd") == "cleared_hot":
-            self._later(4, "ten_seconds")
-            self._later(8, "spot")
-            self._later(14, "off")
+            self._later(4, "ten_seconds", sig)
+            self._later(8, "spot", sig)
+            self._later(14, "off", sig)
             self._later(16, "impact", {"miss_m": 4})
+            if random.random() < 0.4:   # practice the bad day too: a missile on the way off
+                self._later(19, "defending", {"bear": random.choice(["N", "E", "S", "W", "NE", "SW"]), "agl": 1800})
+                self._later(34, "defend_over", {"damaged": random.random() < 0.2})
 
     def _later(self, s, ev, data=None):
         threading.Timer(s, lambda: self.q.put(("event", ev, data, "cas_event"))).start()
@@ -144,7 +205,12 @@ def main():
     ap.add_argument("--ptt", default="caps lock", help="push-to-talk key (live mode)")
     ap.add_argument("--model", default="small.en", help="Whisper model (live mode)")
     ap.add_argument("--piper", help="path to piper.exe")
-    ap.add_argument("--voice", help="path to a Piper .onnx voice")
+    ap.add_argument("--voice", help="the pilot's Piper .onnx voice (en_US-joe-medium)")
+    ap.add_argument("--betty-voice", help="Piper voice for the jet's voice warnings (en_US-amy-medium)")
+    ap.add_argument("--betty-dir", default=os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "LongHaul", "betty"),
+                    help="folder with your own Betty clips (warning.wav, altitude.wav, ...)")
+    ap.add_argument("--swearing", default="on", choices=["on", "off"], help="he swears when it gets bad (default on)")
+    ap.add_argument("--fx", default="on", choices=["on", "off"], help="mask/cockpit/radio sound (default on)")
     ap.add_argument("--log", default="cas_log.txt")
     ap.add_argument("--isr", action="store_true", help="buddy nights: calls go to the ISR drone")
     ap.add_argument("--coach", type=int, default=1, choices=[0, 1, 2],
@@ -153,14 +219,17 @@ def main():
     a = ap.parse_args()
 
     q = queue.Queue()
-    out = Output(a.piper, a.voice, a.log)
-    pilot = brain.Pilot(a.callsign, a.jtac, a.mistakes, coaching=a.coach)
+    out = Output(a.piper, a.voice, a.log, betty_voice=a.betty_voice, betty_dir=a.betty_dir,
+                 fx=a.fx == "on", ground=a.isr)
+    pilot = brain.Pilot(a.callsign, a.jtac, a.mistakes, coaching=a.coach, variety=True,
+                        swearing=a.swearing == "on")
+    out.pilot = None if a.isr else pilot
     fake = FakeArma(q) if a.fake_arma else None
     if fake:
         orig = out.run
 
-        def run_and_fake(actions):
-            orig(actions)
+        def run_and_fake(actions, reply=False):
+            orig(actions, reply=reply)
             for k, p in actions:
                 if k == "send":
                     fake.on_send(p)
@@ -206,7 +275,7 @@ def main():
             continue
         if kind == "say" and x:
             print(f"JTAC: {x}")
-            out.run(pilot.hear(x))
+            out.run(pilot.hear(x), reply=True)
         elif kind == "event" and src == "cas_event":
             out.run(pilot.event(x, data))
         out.run(pilot.tick())

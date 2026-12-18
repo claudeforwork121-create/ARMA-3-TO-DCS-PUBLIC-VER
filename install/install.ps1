@@ -7,7 +7,7 @@
 .DESCRIPTION
     1. Finds Arma 3 in any Steam library (asks for admin rights only if that folder needs them).
     2. Python 3.11 (installs it with winget if missing), the voice packages, the Whisper model.
-    3. Piper (text to speech) and the en_US-ryan-medium voice.
+    3. Piper (text to speech), the pilot's voice (en_US-joe-medium) and the jet's voice warnings (en_US-amy-medium).
     4. The newest bridge_x64.dll (@bridge) and @long_haul mod from the repo's "latest" release.
     5. The bridge's config files (transform.json, weapon_map.json) where the DLL looks for them.
     6. PMC Georgia terrain: unpacks the Georgia map and PMC's support packs (pmc_georgia_*,
@@ -152,10 +152,14 @@ else {
     Ok "Python: $Py"
     if (-not $Offline) {
         & $Py -m pip install --upgrade --quiet pip 2>&1 | Out-Null
-        & $Py -m pip install --upgrade --quiet faster-whisper sounddevice numpy keyboard 2>&1 | Select-Object -Last 2 | ForEach-Object { Info $_ }
+        & $Py -m pip install --upgrade --quiet faster-whisper sounddevice numpy scipy keyboard piper-tts 2>&1 | Select-Object -Last 2 | ForEach-Object { Info $_ }
     }
-    & $Py -c "import faster_whisper, sounddevice, numpy, keyboard" 2>$null
+    & $Py -c "import faster_whisper, sounddevice, numpy, scipy, keyboard" 2>$null
     if ($LASTEXITCODE -eq 0) { Ok "voice packages installed" } else { Warn "voice packages didn't install (see the log). Text and practice modes still work." }
+    $vpk = $LASTEXITCODE
+    & $Py -c "import piper" 2>$null
+    if ($LASTEXITCODE -eq 0) { Ok "Piper runs inside Python (piper-tts): faster replies" } else { Info "piper-tts not installed: the pilot uses piper.exe instead" }
+    $LASTEXITCODE = $vpk
     if ($LASTEXITCODE -eq 0 -and -not $Offline -and -not $SkipModel) {
         Info "fetching the Whisper speech model (about 500 MB, first time only) ..."
         & $Py -c "from faster_whisper import WhisperModel; WhisperModel('small.en', device='cpu', compute_type='int8')" 2>&1 | Select-Object -Last 1 | ForEach-Object { Info $_ }
@@ -183,15 +187,38 @@ if (Test-Path $PiperExe) { Ok "Piper: $PiperExe" } else { Warn "Piper missing: p
 
 $VoiceDir = Join-Path $PiperDir 'voices'
 New-Item -ItemType Directory -Force $VoiceDir | Out-Null
-$Voice = Join-Path $VoiceDir 'en_US-ryan-medium.onnx'
-$hf = 'https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/medium'
-foreach ($f in 'en_US-ryan-medium.onnx', 'en_US-ryan-medium.onnx.json') {
-    $d = Join-Path $VoiceDir $f
-    if (Test-Path $d) { continue }
-    $l = Find-Local $f
-    if ($l) { Copy-Item $l $d } else { Get-File "$hf/$f" $d | Out-Null }
+function Get-Voice($name, $hfPath) {
+    $hf = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/$hfPath"
+    foreach ($f in "$name.onnx", "$name.onnx.json") {
+        $d = Join-Path $VoiceDir $f
+        if (Test-Path $d) { continue }
+        $l = Find-Local $f
+        if ($l) { Copy-Item $l $d } else { Get-File "$hf/$f" $d | Out-Null }
+    }
+    $o = Join-Path $VoiceDir "$name.onnx"
+    if ((Test-Path $o) -and (Test-Path "$o.json")) { return $o }
+    return $null
 }
-if ((Test-Path $Voice) -and (Test-Path "$Voice.json")) { Ok "voice: en_US-ryan-medium" } else { Warn "Piper voice missing: download en_US-ryan-medium.onnx and .onnx.json (huggingface.co/rhasspy/piper-voices, en/en_US/ryan/medium) into Downloads and run this again. Without it the pilot only prints." }
+$Voice = Get-Voice 'en_US-joe-medium' 'joe/medium'
+if ($Voice) { Ok "pilot voice: en_US-joe-medium" } else { Warn "Pilot voice missing: download en_US-joe-medium.onnx and .onnx.json (huggingface.co/rhasspy/piper-voices, en/en_US/joe/medium) into Downloads and run this again. Without it the pilot only prints." }
+$BettyVoice = Get-Voice 'en_US-amy-medium' 'amy/medium'
+if ($BettyVoice) { Ok "voice warnings ('Betty'): en_US-amy-medium" } else { Warn "Betty's voice (en_US-amy-medium) missing: the pilot still talks, just without the jet's voice warnings." }
+$BettyDir = Join-Path $LH 'betty'
+New-Item -ItemType Directory -Force $BettyDir | Out-Null
+$bettyNote = Join-Path $BettyDir 'README.txt'
+if (-not (Test-Path $bettyNote)) {
+    Set-Content -Path $bettyNote -Encoding UTF8 -Value @'
+Your own "Bitchin' Betty" clips (optional).
+Put 16-bit .wav files here with these names and the AI pilot's jet uses them instead of the generated voice:
+  warning.wav      "Warning, warning"          (missile defense, hit)
+  altitude.wav     "Altitude, altitude"        (gun-run pull-off)
+  pull_up.wav      "Pull up, pull up"          (defending low)
+  fire_left.wav    "Engine fire left"
+  fire_right.wav   "Engine fire right"
+  bingo.wav        "Bingo, bingo"
+Any you leave out use the generated voice. These stay on your PC; they're not part of the repo.
+'@
+}
 
 # ------------------------------------------------------------------ 4. @bridge and @long_haul
 Step "Bridge extension and the @long_haul mod"
@@ -310,13 +337,18 @@ $paths += $terrainMods
 $modArg = ($paths -join ';')
 $LaunchDir = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Long Haul'
 New-Item -ItemType Directory -Force $LaunchDir | Out-Null
-$voiceArgs = if ((Test-Path $PiperExe) -and (Test-Path $Voice)) { " --piper `"$PiperExe`" --voice `"$Voice`"" } else { "" }
+$voiceArgs = ""
+if ($Voice) {
+    $voiceArgs = " --voice `"$Voice`""
+    if (Test-Path $PiperExe) { $voiceArgs += " --piper `"$PiperExe`"" }
+    if ($BettyVoice) { $voiceArgs += " --betty-voice `"$BettyVoice`"" }
+}
 $pyq = if ($Py) { "`"$Py`"" } else { 'python' }
 $files = [ordered]@{
     'Play Long Haul.bat' = "@echo off`r`nrem Arma 3 with every Long Haul mod. Started directly (not through BattlEye) so @bridge can load.`r`nstart `"`" `"$Arma\arma3_x64.exe`" -noSplash -skipIntro -world=empty `"-mod=$modArg`"`r`n"
     'AI Pilot.bat' = "@echo off`r`ntitle AI Pilot - hold Caps Lock to talk`r`ncd /d `"$Root\voice`"`r`n$pyq service.py$voiceArgs --ptt `"caps lock`"`r`npause`r`n"
     'AI Pilot - drone (buddy night).bat' = "@echo off`r`ntitle AI Pilot - ISR drone - hold Caps Lock to talk`r`ncd /d `"$Root\voice`"`r`n$pyq service.py --isr$voiceArgs --ptt `"caps lock`"`r`npause`r`n"
-    'Practice (no Arma).bat' = "@echo off`r`ntitle Practice - type your calls`r`ncd /d `"$Root\voice`"`r`n$pyq service.py --text --fake-arma`r`npause`r`n"
+    'Practice (no Arma).bat' = "@echo off`r`ntitle Practice - type your calls`r`ncd /d `"$Root\voice`"`r`n$pyq service.py --text --fake-arma$voiceArgs`r`npause`r`n"
     'Debrief last session.bat' = "@echo off`r`ncd /d `"$Root`"`r`nfor /f `"delims=`" %%f in ('dir /b /od `"%LOCALAPPDATA%\Arma 3\*.rpt`"') do set RPT=%%f`r`n$pyq tools\cas_score.py `"%LOCALAPPDATA%\Arma 3\%RPT%`" --voice-log voice\cas_log.txt`r`npause`r`n"
 }
 foreach ($k in $files.Keys) {

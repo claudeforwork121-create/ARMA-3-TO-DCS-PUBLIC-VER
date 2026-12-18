@@ -89,6 +89,7 @@ aicas_fnc_ammo = {
 aicas_fnc_send = {
     // _kv: [[key, value], ...] for "data"; numbers and strings only
     params ["_ev", ["_kv", []]];
+    _kv = _kv + [["sig", parseNumber ((call aicas_fnc_sig) toFixed 2)]];   // radio signal for the voice
     private _data = (_kv apply {
         private _v = _x select 1;
         format ['"%1":%2', _x select 0, if (_v isEqualType "") then { format ['"%1"', _v] } else { if (_v isEqualType true) then { ["false", "true"] select _v } else { str _v } }]
@@ -97,6 +98,47 @@ aicas_fnc_send = {
     private _r = "bridge" callExtension ["cas_send", [_json]];
     if ((_r select 0) != "ok") then { ["SEND_FAIL", [["ev", _ev], ["err", _r select 0]]] call aicas_log };
     ["EVENT", [["ev", _ev]] + _kv] call aicas_log;
+};
+
+aicas_fnc_sig = {
+    // radio signal 0..1 between the JTAC and the jet: falls off with distance, terrain in between cuts it
+    private _j = call aicas_fnc_jtac;
+    if (isNull _j || { isNull aicas_plane } || { !alive aicas_plane }) exitWith { 1 };
+    private _s = 1 - (((_j distance aicas_plane) / 40000) min 1);
+    if (terrainIntersectASL [eyePos _j, getPosASL aicas_plane]) then { _s = _s * 0.45 };
+    _s max 0.05
+};
+
+aicas_fnc_dirCode = {
+    params ["_deg"];
+    ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] select ((round (_deg / 45)) mod 8)
+};
+
+aicas_fnc_where = {
+    // how a pilot would say where a shooter is: "the treeline north of the target", "the buildings near Gori"
+    params ["_p"];
+    private _feat = switch (true) do {
+        case (count (nearestTerrainObjects [_p, ["TREE", "SMALL TREE", "BUSH"], 40, false, true]) > 6): { "the treeline" };
+        case (count (nearestObjects [_p, ["House", "Building"], 50]) > 1): { "the buildings" };
+        case (isOnRoad _p || { (_p nearRoads 30) isNotEqualTo [] }): { "the road" };
+        default { "the open ground" };
+    };
+    private _ref = ""; private _refPos = [];
+    if (!isNil "aicas_runTgt" && { aicas_runTgt isNotEqualTo [] } && { aicas_runTgt distance2D _p < 3000 }) then {
+        _ref = "the target"; _refPos = aicas_runTgt;
+    } else {
+        private _j = call aicas_fnc_jtac;
+        if (!isNull _j && { _j distance2D _p < 3000 }) then { _ref = "your position"; _refPos = getPosATL _j };
+    };
+    if (_ref != "") exitWith {
+        if ((_refPos distance2D _p) < 150) then { format ["%1 at %2", _feat, _ref] } else {
+            private _dw = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"] select ((round ((_refPos getDir _p) / 45)) mod 8);
+            format ["%1 %2 of %3", _feat, _dw, _ref]
+        };
+    };
+    private _loc = nearestLocations [_p, ["NameVillage", "NameCity", "NameCityCapital", "NameLocal"], 2500];
+    if (_loc isNotEqualTo []) exitWith { format ["%1 near %2", _feat, (text (_loc select 0)) regexReplace ["""", ""]] };
+    _feat
 };
 
 aicas_fnc_jtac = {
@@ -196,6 +238,17 @@ aicas_fnc_spawn = {
     { _x disableAI "TARGET"; _x disableAI "AUTOTARGET"; _x disableAI "AUTOCOMBAT"; _x allowFleeing 0 } forEach crew _pl;
     _pl setVelocityModelSpace [0, 150, 0];
     _pl addEventHandler ["IncomingMissile", { _this spawn aicas_fnc_defend }];
+    _pl addEventHandler ["Hit", {
+        params ["_pl", "_src"];
+        if (!alive _pl || { time < (_pl getVariable ["aicas_hitT", -99]) + 8 }) exitWith {};
+        _pl setVariable ["aicas_hitT", time];
+        private _e1 = _pl getHitPointDamage "HitEngine"; if (isNil "_e1") then { _e1 = 0 };
+        private _e2 = _pl getHitPointDamage "HitEngine2"; if (isNil "_e2") then { _e2 = 0 };
+        private _eng = switch (true) do { case (_e1 > 0.4): { "left" }; case (_e2 > 0.4): { "right" }; default { "" } };
+        ["HIT", [["dmg", (damage _pl) toFixed 2], ["engine", _eng], ["by", typeOf _src]]] call aicas_log;
+        ["hit", [["dmg", parseNumber ((damage _pl) toFixed 2)], ["engine", _eng]]] call aicas_fnc_send;
+    }];
+    [_pl] spawn aicas_fnc_watch;
     _pl addEventHandler ["Killed", {
         ["LOST", [["by", typeOf (_this select 1)]]] call aicas_log;
         ["defending", [["lost", true]]] call aicas_fnc_send;
@@ -209,6 +262,35 @@ aicas_fnc_spawn = {
     ["SPAWN", [["class", _cls], ["ammo_lgb", "lgb" call aicas_fnc_ammo], ["ammo_bomb", "bomb" call aicas_fnc_ammo], ["ammo_gun", "gun" call aicas_fnc_ammo]]] call aicas_log;
     call aicas_fnc_hold;
     _pl
+};
+
+aicas_fnc_watch = {
+    // tells the voice when the jet is being shot at (and from where) and when the JTAC's smoke is near the target
+    params ["_pl"];
+    while { alive _pl } do {
+        sleep 1.5;
+        private _pos = getPosATL _pl;
+        private _shooter = objNull;
+        {
+            private _par = getShotParents _x;
+            private _who = _par select 1;
+            if (isNull _who) then { _who = _par select 0 };
+            if (!isNull _who && { _who != _pl } && { [side group _who, call aicas_fnc_side] call BIS_fnc_sideIsEnemy }) exitWith { _shooter = _who };
+        } forEach ((_pos nearObjects ["BulletCore", 150]) + (_pos nearObjects ["ShellCore", 250]));
+        if (!isNull _shooter) then {
+            ["taking_fire", [["where", [getPosATL _shooter] call aicas_fnc_where]]] call aicas_fnc_send;
+        };
+        if (aicas_state in ["INBOUND", "RUN"] && { !(_pl getVariable ["aicas_smoke", false]) } && { !isNil "aicas_runTgt" } && { aicas_runTgt isNotEqualTo [] }) then {
+            private _sm = nearestObjects [aicas_runTgt, ["SmokeShell"], 500];
+            if (_sm isNotEqualTo []) then {
+                _pl setVariable ["aicas_smoke", true];
+                private _c = toLower typeOf (_sm select 0);
+                private _col = "";
+                { if ((_c find _x) >= 0) exitWith { _col = _x } } forEach ["red", "green", "blue", "yellow", "purple", "orange", "white"];
+                ["smoke", [["color", _col]]] call aicas_fnc_send;
+            };
+        };
+    };
 };
 
 aicas_fnc_defend = {
@@ -225,8 +307,10 @@ aicas_fnc_defend = {
     // break away from the shooter, then back to holding
     private _away = (_shooter getDir _pl);
     (group _pl) move ((getPosATL _pl) getPos [6000, _away]);
-    ["defending", [["from", typeOf _shooter]]] call aicas_fnc_send;
-    sleep (aicas_cfg get "defend_s");
+    ["defending", [["from", typeOf _shooter], ["bear", [_pl getDir _shooter] call aicas_fnc_dirCode], ["agl", round ((getPosATL _pl) select 2)]]] call aicas_fnc_send;
+    sleep 15;   // about as long as a missile lasts: then he says whether he's clean
+    if (alive _pl) then { ["defend_over", [["damaged", (damage _pl) > 0.1]]] call aicas_fnc_send };
+    sleep (((aicas_cfg get "defend_s") - 15) max 0);
     if (alive _pl && { aicas_state == "DEFENDING" }) then { call aicas_fnc_hold };
 };
 
@@ -301,6 +385,8 @@ aicas_fnc_run = {
         ["no_spot", [["reason", "no target position"]]] call aicas_fnc_send;
     };
     _tgt set [2, getTerrainHeightASL _tgt];
+    aicas_runTgt = +_tgt;
+    _pl setVariable ["aicas_smoke", false];
     if (isNull aicas_capture) then { [_tgt] call aicas_fnc_sensorSet };   // pod on line 6
     private _hdg = _t getOrDefault ["hdg", 0];
     private _distM = (_t getOrDefault ["dist_nm", 5]) * 1852;
@@ -393,6 +479,7 @@ aicas_fnc_run = {
                 private _aimPt = _base vectorAdd [_r * sin _a, _r * cos _a, 0];
                 _aimPt set [2, getTerrainHeightASL _aimPt];
                 ["release", [["kind", _kind]]] call aicas_fnc_send;
+                if (_kind == "gun") then { [] spawn { sleep 3; ["low_alt", []] call aicas_fnc_send } };   // pull-off: Betty's altitude call
                 ["RELEASE", [["kind", _kind], ["err_m", _err], ["spot", _aim isNotEqualTo []]]] call aicas_log;
                 [_kind, _aimPt, _tgt] spawn aicas_fnc_release;
                 _released = true;

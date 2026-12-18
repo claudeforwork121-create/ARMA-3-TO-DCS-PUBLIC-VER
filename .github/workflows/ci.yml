@@ -15,11 +15,11 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test-only packages
-        run: pip install lupa pyproj
+        run: pip install lupa pyproj numpy scipy
       - name: Python tools
         working-directory: tools
         run: python -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression test_cas_score -v
-      - name: Voice service (parser and pilot brain)
+      - name: Voice service (parser, pilot brain, stress, lines, sound)
         working-directory: voice
         run: python -m unittest discover tests -v
       - name: DCS Lua against the stubbed DCS API
@@ -95,13 +95,19 @@ jobs:
           Get-Content (Join-Path $desk 'Play Long Haul.bat')
           if (-not (Test-Path "$env:LOCALAPPDATA\LongHaul\piper\piper.exe")) { Write-Error "Piper not installed"; exit 1 }
           if (-not (Test-Path "$env:LOCALAPPDATA\LongHaul\config\weapon_map.json")) { Write-Error "bridge config not copied"; exit 1 }
-          # Piper must actually speak, the same way voice/service.py calls it
+          # Piper must actually speak (the fallback path: piper.exe)
           $piper = "$env:LOCALAPPDATA\LongHaul\piper\piper.exe"
-          $voice = "$env:LOCALAPPDATA\LongHaul\piper\voices\en_US-ryan-medium.onnx"
+          $voice = "$env:LOCALAPPDATA\LongHaul\piper\voices\en_US-joe-medium.onnx"
+          $betty = "$env:LOCALAPPDATA\LongHaul\piper\voices\en_US-amy-medium.onnx"
           "Anvil, Hog 11, cleared hot." | & $piper --model $voice --output_file "$env:RUNNER_TEMP\say.wav"
           $len = (Get-Item "$env:RUNNER_TEMP\say.wav").Length
           Write-Host "Piper wrote $len bytes of speech"
           if ($len -lt 20000) { Write-Error "Piper produced no speech"; exit 1 }
+          # the full pilot voice: Joe + mask/cockpit/radio + Betty, the way service.py renders it
+          $py = (Get-Content "$env:LOCALAPPDATA\LongHaul\installed.json" | ConvertFrom-Json).python
+          $env:LH_VOICE = $voice; $env:LH_BETTY = $betty; $env:LH_PIPER = $piper
+          & $py -c "import os,sys; sys.path.insert(0,'voice'); import radio_fx as fx, lines; v=fx.Voice(os.environ['LH_VOICE'], os.environ['LH_PIPER']); b=fx.Voice(os.environ['LH_BETTY'], os.environ['LH_PIPER']); r=fx.Radio(v, seed=1, betty=b); a=r.render(lines.speakable('Hog 11, defending! Flares, flares! Breaking left!'), 1.0, {'defending': True, 'betty': ['warning']}); c=r.render(lines.speakable('Hog 11, 2100 feet, laser 1688.'), 0.0); print('pilot voice', len(a), len(c), 'samples, in-process piper:', v._v is not None); assert len(a) > 20000 and len(c) > 20000"
+          if ($LASTEXITCODE -ne 0) { Write-Error "pilot voice chain failed"; exit 1 }
           exit 0
       - uses: actions/upload-artifact@v4
         with:

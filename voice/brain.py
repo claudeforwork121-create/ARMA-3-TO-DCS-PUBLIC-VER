@@ -19,8 +19,14 @@ import re
 import time
 
 import coach as co
+import lines as ln
 import nineline as nl
+import stress as st
 import talkon as tk
+
+STATUS = {"HOLDING": "holding, ready for tasking", "OFF_STATION": "checking in", "AWAIT_CORRECT": "waiting on your readback",
+          "INBOUND": "inbound to the IP", "IN_CALLED": "in, ready for clearance", "CLEARED": "in hot",
+          "OFF": "off, coming back to the hold", "DRY": "off dry, holding", "RTB": "R-T-B", "TALK_ON": "ready for talk-on"}
 
 DIR_WORDS = {"N": "north", "NE": "northeast", "E": "east", "SE": "southeast", "S": "south",
              "SW": "southwest", "W": "west", "NW": "northwest"}
@@ -56,7 +62,19 @@ def say_digits(d):
 
 class Pilot:
     def __init__(self, callsign="Hog 11", jtac="Anvil", mistake_level=1, seed=None, clock=time.monotonic,
-                 coaching=1):
+                 coaching=1, variety=False, swearing=True):
+        # variety: varied, stress-dependent phrasing (lines.py), missed calls under stress, the come-down.
+        # Off by default so the plain wording stays fixed (tests); the live service turns it on.
+        self.variety = variety
+        self.swearing = swearing
+        self.vrng = random.Random(None if seed is None else seed + 1)
+        self.stress = st.Stress(clock)
+        self.betty_q = []           # voice warnings for the next transmission ("Bitchin' Betty")
+        self.defending_until = 0.0
+        self.close_call = False     # a missile defense happened; a dry remark once he calms down
+        self.sig = 1.0              # radio signal quality from Arma (distance, terrain)
+        self.last_fire = -999.0
+        self.smoke_called = False
         self.coaching = coaching    # 0 off, 1 hints after a fumble (default), 2 hints every time
         self.fumbles = 0            # consecutive transmissions the pilot couldn't use
         self.confirm = None         # (what, expiry) for a fuzzy clearance waiting on "affirm"
@@ -79,6 +97,24 @@ class Pilot:
         self.runs = 0
 
     # ------------------------------------------------------------ helpers
+    def stress_level(self):
+        """current stress 0..1"""
+        self.stress.set_phase(self.state)
+        return self.stress.level()
+
+    def voice_ctx(self):
+        """for the voice renderer: what's going on in the cockpit during the next call"""
+        b, self.betty_q = self.betty_q, []
+        return {"defending": self.clock() < self.defending_until, "betty": b, "sig": self.sig}
+
+    def _s(self, key, default, **f):
+        """("say", ...) with a varied phrasing when variety is on, else the fixed default"""
+        if self.variety:
+            t = ln.pick(key, self.stress_level(), self.vrng, self.swearing, cs=self.cs, **f)
+            if t:
+                return ("say", t)
+        return ("say", default)
+
     def _roll(self):
         return self.rng.random() < MISTAKE_P.get(self.level, 0.0)
 
@@ -182,7 +218,7 @@ class Pilot:
         msg.update(t)
         self.state = "INBOUND"
         self.runs += 1
-        return pre + [("send", msg), ("say", f"{self.cs}, pushing."),
+        return pre + [("send", msg), self._s("pushing", f"{self.cs}, pushing."),
                       self._log("push", run=self.runs, run_mistake=self.run_mistake)]
 
     # ------------------------------------------------------------ JTAC input
@@ -208,8 +244,16 @@ class Pilot:
             self.pending_in = None
             self.confirm = None
             self.fumbles = 0
-            return acts + [("send", {"t": "cas_cmd", "cmd": "abort"}), ("say", f"{self.cs}, aborting."),
+            return acts + [("send", {"t": "cas_cmd", "cmd": "abort"}), self._s("aborting", f"{self.cs}, aborting."),
                            self._log("abort")]
+
+        # flat out defending: sometimes he doesn't answer, or can't right now (never for an abort)
+        if self.variety and self.stress_level() >= 0.8:
+            r = self.vrng.random()
+            if r < 0.15:
+                return acts + [self._log("missed_call", heard=raw, stress=self.stress_level())]
+            if r < 0.4:
+                return acts + [self._s("busy", "Stand by!"), self._log("busy", heard=raw)]
 
         # a fuzzy clearance waiting for confirmation
         if self.confirm:
@@ -305,6 +349,11 @@ class Pilot:
             self.state = "HOLDING"
             return [("send", {"t": "cas_cmd", "cmd": "hold"}), ("say", f"{self.cs}, holding.")]
 
+        if re.search(r"\bsay (your )?status\b|\bstatus\b", n):
+            if self.clock() < self.defending_until:
+                return [self._s("busy", f"{self.cs}, defending, stand by.")]
+            return [("say", f"{self.cs}, {STATUS.get(self.state, 'holding')}.")]
+
         if "bda" in b:
             return [("say", f"{self.cs}, copy BDA."), self._log("bda")]
 
@@ -362,7 +411,7 @@ class Pilot:
                 acts += self._close_mistake(False)
         self.state = "CLEARED"
         return acts + [("send", {"t": "cas_cmd", "cmd": "cleared_hot"}),
-                       ("say", f"{self.cs}, cleared hot."), self._log("cleared_hot",
+                       self._s("cleared_hot", f"{self.cs}, cleared hot."), self._log("cleared_hot",
                        secs_after_in=round(self.clock() - self.in_time, 1))]
 
     def _dry(self):
@@ -393,27 +442,73 @@ class Pilot:
     # ------------------------------------------------------------ Arma events
     def event(self, ev, data=None):
         data = data or {}
+        if "sig" in data:
+            try:
+                self.sig = max(0.0, min(1.0, float(data["sig"])))
+            except (TypeError, ValueError):
+                pass
+        if ev in st.SPIKES and not (ev == "defending" and data.get("lost")):
+            self.stress.event(ev)
         if ev == "in" and self.state == "INBOUND":
             if self.run_mistake == "late_in" and self.pending_in is None:
                 self.pending_in = self.clock() + LATE_IN_DELAY_S
                 return [self._log("late_in")]
             return self._call_in()
         if ev == "ten_seconds":
-            return [("say", f"{self.cs}, ten seconds.")]
+            return [self._s("ten_seconds", f"{self.cs}, ten seconds.")]
         if ev == "spot":
-            return [("say", f"{self.cs}, spot.")]
+            return [self._s("spot", f"{self.cs}, spot.")]
         if ev == "no_spot":
-            return [("say", f"{self.cs}, no spot."), self._log("no_spot")]
+            return [self._s("no_spot", f"{self.cs}, no spot."), self._log("no_spot")]
         if ev == "off":
             self.state = "OFF"
+            self.smoke_called = False
             eg = self.flown.get("egress", "N") if self.flown else "N"
-            return [("say", f"{self.cs}, off {DIR_WORDS.get(eg, eg)}.")]
+            d = DIR_WORDS.get(eg, eg)
+            return [self._s("off", f"{self.cs}, off {d}.", dir=d)]
         if ev == "defending":
             self.state = "HOLDING"
-            return [("say", f"{self.cs}, defending, off."), self._log("defending")]
+            if data.get("lost"):
+                self.stress.event("lost")
+                self.betty_q += ["warning"]
+                self.defending_until = self.clock() + 30
+                return [self._s("lost", f"{self.cs}, defending, off."), self._log("lost")]
+            self.defending_until = self.clock() + 15
+            self.close_call = True
+            self.betty_q += ["warning"] + (["pull_up"] if float(data.get("agl", 9999)) < 250 else [])
+            bear = DIR_WORDS.get(str(data.get("bear", "")).upper(), "")
+            return [self._s("defending", f"{self.cs}, defending, off.", bear=bear,
+                            side=self.vrng.choice(["left", "right"])), self._log("defending")]
+        if ev == "defend_over":
+            self.defending_until = 0.0
+            key = "defend_damaged" if (data.get("damaged") or self.stress.damaged) else "defend_over"
+            return [self._s(key, f"{self.cs}, clean."), self._log("defend_over")]
+        if ev == "hit":
+            eng = str(data.get("engine", "")).lower()
+            if eng in ("left", "right"):
+                self.betty_q.append("fire_" + eng)
+            else:
+                self.betty_q.append("warning")
+            self.defending_until = max(self.defending_until, self.clock() + 6)
+            return [self._s("hit", f"{self.cs}, I'm hit.", engine=eng), self._log("hit", **data)]
+        if ev == "taking_fire":
+            if self.clock() - self.last_fire < 20:      # don't repeat it every burst
+                return []
+            self.last_fire = self.clock()
+            return [self._s("taking_fire", f"{self.cs}, taking fire.", where=data.get("where", "")),
+                    self._log("taking_fire", **data)]
+        if ev == "smoke":
+            if self.smoke_called:
+                return []
+            self.smoke_called = True
+            return [self._s("smoke", f"{self.cs}, contact smoke.", color=data.get("color", ""))]
+        if ev == "low_alt":
+            self.betty_q.append("altitude")
+            return [self._s("low_alt", f"{self.cs}, off.")] if self.variety and self.vrng.random() < 0.5 else []
         if ev == "bingo":
             self.state = "RTB"
-            return [("say", f"{self.cs}, bingo, RTB.")]
+            self.betty_q.append("bingo")
+            return [self._s("bingo", f"{self.cs}, bingo, RTB.")]
         if ev == "sensor":
             if not data.get("los", True):
                 return [("say", f"{self.cs}, no joy, {data.get('why', 'terrain in the way')}.")]
@@ -442,13 +537,18 @@ class Pilot:
         self.state = "IN_CALLED"
         self.in_time = self.clock()
         self.pending_in = None
-        return [("say", f"{self.cs}, in from the {compass(self.flown_hdg)}."), self._log("in")]
+        d = compass(self.flown_hdg)
+        return [self._s("in", f"{self.cs}, in from the {d}.", dir=d), self._log("in")]
 
     def tick(self):
         """Call about once a second: late IN calls and the clearance window."""
         now = self.clock()
         if self.pending_in is not None and now >= self.pending_in and self.state == "INBOUND":
             return self._call_in()
+        if (self.variety and self.close_call and self.state in ("HOLDING", "OFF", "DRY")
+                and now > self.defending_until and self.stress_level() < 0.2):
+            self.close_call = False      # once he's calmed down: a dry remark about it
+            return [self._s("relief", f"{self.cs}, holding.")]
         if self.state == "IN_CALLED" and now - self.in_time > CLEARANCE_WINDOW_S:
             self.state = "DRY"
             return [("send", {"t": "cas_cmd", "cmd": "continue_dry"}),
