@@ -180,6 +180,7 @@ camp_fnc_findSite = {
 // ------------------------------------------------------------ spawning
 camp_fnc_spawnInf = {
     params ["_pos", "_size", ["_patrol", true]];
+    if (!isNil "camp_fnc_enemyMult") then { _size = round (_size * ([_pos] call camp_fnc_enemyMult)) };   // difficulty, hot areas
     private _cls = [_size] call camp_fnc_infantryGroup;
     if (_cls isEqualTo []) exitWith { grpNull };
     private _g = createGroup [call camp_fnc_enemySide, true];
@@ -212,6 +213,7 @@ if (isNil "camp_activeOp") then { camp_activeOp = "" };
 camp_fnc_startOp = {
     params ["_id"];
     if (camp_activeOp != "") exitWith { format ["Operation already running: %1.", camp_activeOp] remoteExec ["hint", remoteExecutedOwner] };
+    if (camp_state getOrDefault ["over", false]) exitWith { "Iron Man: the campaign is over." remoteExec ["hint", remoteExecutedOwner] };
     private _row = (camp_cfg get "ops") select { (_x select 0) == _id };
     if (_row isEqualTo []) exitWith {};
     (_row select 0) params ["", "_name", "_gate"];
@@ -243,6 +245,11 @@ camp_fnc_opSpawn = {
         _x params ["_type", "_arg"];
         switch (_type) do {
             case "clear": {
+                // main operations dig in while they wait (camp_board.sqf): +1 squad and +1 MG position per level
+                private _dig = if ((_id select [0, 4]) != "job:" && { !isNil "camp_fnc_digLevel" }) then { [_id] call camp_fnc_digLevel } else { 0 };
+                _arg = _arg + _dig;
+                for "_i" from 1 to _dig do { ["mg", _pos getPos [random (_rad * 0.5), random 360]] call camp_fnc_spawnVeh };
+                if (_dig > 0) then { ["DIG_IN", [["id", _id], ["level", _dig]]] call camp_fnc_log };
                 for "_i" from 1 to _arg do { [_pos getPos [random (_rad * 0.6), random 360], _sq, _i % 2 == 0] call camp_fnc_spawnInf };
                 if (_n >= 4) then { for "_i" from 1 to (floor (_n / 4)) do { ["mg", _pos getPos [random (_rad * 0.5), random 360]] call camp_fnc_spawnVeh } };
                 if (_n >= 7) then { ["car", _pos getPos [random (_rad * 0.5), random 360]] call camp_fnc_spawnVeh };
@@ -280,6 +287,44 @@ camp_fnc_opSpawn = {
                     [_u] remoteExec ["camp_fnc_addFreeAction", 0, _u];
                 };
                 _x set [3, _things];
+            };
+            case "observe": {
+                // something worth watching, and its guards
+                [_pos, 5, true] call camp_fnc_spawnInf;
+                ["truck", _pos getPos [random 60, random 360]] call camp_fnc_spawnVeh;
+            };
+            case "convoy": {
+                // 2-3 vehicles drive from the job position to the destination by road
+                private _dest = _arg;
+                private _things = [];
+                private _road = [_pos, 300] call BIS_fnc_nearestRoad;
+                private _start = if (isNull _road) then { _pos } else { getPosATL _road };
+                private _g = createGroup [call camp_fnc_enemySide, true];
+                {
+                    private _v = [_x, _start getPos [_forEachIndex * 25, 0]] call camp_fnc_spawnVeh;
+                    if (!isNull _v) then {
+                        _things pushBack _v;
+                        (crew _v) joinSilent _g;
+                    };
+                } forEach (["truck", "car", "truck"] select [0, 2 + floor random 2]);
+                _g setBehaviour "SAFE"; _g setSpeedMode "LIMITED"; _g setFormation "COLUMN";
+                private _wp = _g addWaypoint [_dest, 50]; _wp setWaypointType "MOVE";
+                _x set [3, _things];
+                camp_opState set ["convoy_dest", _dest];
+            };
+            case "pilot": {
+                // the pilot hides near the wreck; their search team is close
+                private _wreck = createVehicle [["Land_Wreck_Heli_Attack_01_F", "Land_Wreck_Plane_Transport_01_F"] select (random 1 < 0.3), _pos, [], 0, "NONE"];
+                camp_opObjects pushBack _wreck;
+                private _g = createGroup [call camp_fnc_side, true];
+                private _hide = _pos getPos [150 + random 200, random 360];
+                private _u = _g createUnit [["kw:pilot|B_Pilot_F"] call camp_fnc_findVeh, _hide, [], 30, "NONE"];
+                if (isNull _u) then { _u = _g createUnit ["B_Pilot_F", _hide, [], 30, "NONE"] };
+                removeAllWeapons _u; _u setUnitPos "DOWN"; _u disableAI "MOVE"; _u setCaptive true;
+                [_u] remoteExec ["camp_fnc_addFreeAction", 0, _u];
+                private _s = [_pos getPos [500, random 360], 6, true] call camp_fnc_spawnInf;
+                if (!isNull _s) then { private _wp = _s addWaypoint [_hide, 120]; _wp setWaypointType "SAD" };
+                _x set [3, [_u]];
             };
             case "hvt": {
                 private _g = createGroup [call camp_fnc_enemySide, true];
@@ -348,6 +393,22 @@ camp_fnc_objDone = {
             && { (_things findIf { alive _x }) >= 0 }
         };
         case "hvt": { (_things findIf { alive _x && { !(_x getVariable ["ace_captives_isHandcuffed", false]) } }) < 0 };
+        case "observe": {
+            // a player within 700 m with a clear line of sight to the site, for _arg seconds in total
+            private _seen = allPlayers findIf { _x distance2D _pos < 700 && { !(terrainIntersectASL [eyePos _x, AGLToASL (_pos vectorAdd [0, 0, 2])]) } } >= 0;
+            if (_seen) then { camp_opState set ["observed", (camp_opState getOrDefault ["observed", 0]) + 5] };
+            (camp_opState getOrDefault ["observed", 0]) >= _arg
+        };
+        case "convoy": {
+            private _dest = camp_opState getOrDefault ["convoy_dest", _pos];
+            if ((_things findIf { alive _x && { canMove _x } && { _x distance2D _dest < 150 } }) >= 0) then { camp_opState set ["failed", "The convoy got through."] };
+            (_things findIf { alive _x && { canMove _x } }) < 0
+        };
+        case "pilot": {
+            private _fob = call camp_fnc_fob;
+            (_things findIf { alive _x && { (_x getVariable ["camp_freed", false]) } && { _fob isNotEqualTo [] } && { _x distance2D _fob < 200 } }) >= 0
+            || { (_things findIf { alive _x }) < 0 && { camp_opState set ["failed", "The pilot is dead."]; false } }
+        };
         case "hold": {
             if !(camp_opState getOrDefault ["cleared", false]) exitWith { false };
             private _t0 = camp_opState getOrDefault ["hold_t0", -1];
@@ -396,9 +457,21 @@ camp_fnc_opLoop = {
                 format ["Objective complete: %1 (%2 of %3)", _x select 0, { _x select 2 } count _objs, count _objs] remoteExec ["hint", 0];
             };
         } forEach _objs;
+        private _failed = camp_opState getOrDefault ["failed", ""];
+        if (_failed isNotEqualTo "") exitWith {
+            ["camp_task", "FAILED"] call BIS_fnc_taskSetState;
+            format ["Failed: %1", _failed] remoteExec ["hint", 0];
+            ["OP_FAILED", [["id", _id], ["why", _failed]]] call camp_fnc_log;
+            if ((_id select [0, 4]) == "job:") then {
+                private _b = camp_state getOrDefault ["board", []];
+                private _i = _b findIf { (_x select 0) == _id };
+                if (_i >= 0) then { _b deleteAt _i; call camp_fnc_save };
+            };
+            [] spawn camp_fnc_opCleanup;
+        };
         if ((_objs findIf { !(_x select 2) }) < 0) exitWith {
             ["camp_task", "SUCCEEDED"] call BIS_fnc_taskSetState;
-            [_id, true] call camp_fnc_completeOp;
+            if ((_id select [0, 4]) == "job:") then { [_id] call camp_fnc_completeJob } else { [_id, true] call camp_fnc_completeOp };
             [] spawn camp_fnc_opCleanup;
         };
     };

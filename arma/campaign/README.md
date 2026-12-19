@@ -8,6 +8,13 @@ Design: `../../docs/design/campaign.md`.
 | `camp_init.sqf` | Main and FOB, logistics runs, losing hauled kit on death, the operations board, AI CAS / ISR gating, save to your profile |
 | `camp_ops.sqf` | The 15 mainline operations: site finding, enemy spawns, objectives (clear, destroy, secure, rescue, HVT, hold), completion |
 | `camp_flags.sqf` | What op unlocks do: partisan fireteam, forward supply point, supply helicopter, EW intercepts |
+| `camp_rules.sqf` | Difficulty (Easy / Middle / Iron Man), saves only at the FOB or a safe house with caps, safe houses, wounds that carry over, Rest |
+| `camp_board.sqf` | The FOB job board: 6-8 side jobs from what the enemy holds and does; main operations dig in while they wait |
+| `camp_evidence.sqf` | Brass, blown doors, bodies, tire tracks; patrols read them, call them in, alert levels and quick reaction forces |
+| `camp_civ.sqf` | Houses that hear you (dog, wake, look out, call, police, military); Safe City cameras (plates, faces); OPFOR camera view |
+| `camp_ai.sqf` | Enemy personalities (veteran, regular, green, surrender, runner), the reload window, sleeping soldiers |
+| `camp_doorgear.sqf` | Mirror, pole camera, thermal camera head: check the room through the door; the room may notice |
+| `camp_hud.sqf` | Minimal Bodycam-style HUD and dark nights (client) |
 
 **Inside Antistasi Ultimate:** use the `@long_haul` mod (`mod/README.md`); no mission editing. The FOB crate spawns at Antistasi's HQ, and you choose Main in game. The rest of this page is for Eden test missions.
 
@@ -52,6 +59,18 @@ Design: `../../docs/design/campaign.md`.
 - **Territory held:** from Antistasi when it's running. Weighted: airfields 3, military bases 2, outposts / resources / factories / seaports 1; towns and roadblocks don't count. Otherwise set it by hand: `[25] call camp_fnc_setHeld;`. You get a hint when a zone change makes an op ready.
 - **Side missions:** pay one Bivouac reward through `PROG_fnc_missionEnd` as before.
 - **Save:** `CPL_CAMP_v1` in the host's profile. Reset: `profileNamespace setVariable ["CPL_CAMP_v1", nil]; saveProfileNamespace;`
+
+## Campaign systems (design notes 19 Dec 2026)
+
+Design: [docs/design/campaign-notes-2026-12-19.md](../../docs/design/campaign-notes-2026-12-19.md). Each file's header explains its rules and numbers; the numbers live in a config hashmap at the top (`camp_rulesCfg`, `camp_boardCfg`, `camp_evCfg`, `camp_civCfg`, `camp_aiCfg`, `camp_doorCfg`) so they're easy to tune.
+
+- **Difficulty** is the CBA setting *Operation Long Haul > Difficulty*, read once when a new campaign starts and then kept with it.
+- **Saving**: use *Save the game* at the FOB or a safe house (scroll menu). Antistasi's timed autosave is switched off; a save from Antistasi's own menu still works but counts against your saves.
+- **Job board**: *Job board* at the FOB lists the jobs; *Take job N* starts one. One job or operation at a time.
+- **Door gear**: face a closed door with a mirror or pole camera in your inventory, *Check the room*.
+- **OPFOR / Zeus**: patrol reports, police dispatches, camera trips arrive as hints; Ctrl+Shift+C shows the last camera that tripped.
+- **Checked against source (19 Dec)**: ACE `ace_medical_fnc_serializeState` / `deserializeState` / `fullHeal`, `ace_captives_fnc_setSurrendered`; Antistasi `A3A_fnc_saveLoop`, `autoSaveInterval`, the `A3A_event_serverGameSave` CBA event, `A3A_fnc_createUnit` with `loadouts_occ_police_*`, `vehiclesPolice`; cTab 1erGTD's helmet-cam list (`ItemcTabHCam`, `cTabHcams`) and UAV list (`allUnitsUav`).
+- **Needs the game** (first-night job `11_campaign_systems`): the camera model class, the dog bark animation, the night aperture values, the mirror view position at real doors, AI grenade throws.
 
 ## Checked against Antistasi Ultimate's source (17 Dec 2026)
 

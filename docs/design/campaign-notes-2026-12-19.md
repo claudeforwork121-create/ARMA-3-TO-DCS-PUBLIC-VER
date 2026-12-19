@@ -1,5 +1,7 @@
 # Long Haul Campaign: Design Notes (voice session, 19 Dec 2026)
 
+> **Status (19 Dec 2026):** built, not yet run in game. Where each part lives: `arma/campaign/README.md`, "Campaign systems". The pod and drone feeds with pod symbology: `arma/ai_cas/ai_cas_rover.sqf`. Mods for breaching, mortars, SOF gear and air defense: `docs/setup/mod-list.md`.
+
 Goal: the campaign should feel real. Every decision should be one you'd make in real life, with no hero-shooter play and no AI you can predict.
 
 ## Difficulty modes
