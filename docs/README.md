@@ -33,3 +33,5 @@
 | [calibration.md](calibration.md) | The Gori terrain box and lining up the two games' maps |
 | [ops-graphics.md](ops-graphics.md) | Kill box, holding points, IPs and TRPs (`ops_graphics.png`, `ops_graphics.csv`) |
 | [development.md](development.md) | Repository layout, tests, builds and conventions |
+
+- [later.md](later.md): parked ideas for later
