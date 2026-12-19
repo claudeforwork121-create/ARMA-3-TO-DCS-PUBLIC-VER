@@ -1,5 +1,5 @@
 /*
-    camp_init.sqf  -  Operation Long Haul core ("Campaign Design - Operation Long Haul.md" sections 4-6)
+    camp_init.sqf  -  Operation Long Haul core ("docs/design/campaign.md" sections 4-6)
 
     Works on its own (any map, any mission) and next to Antistasi Ultimate. What it does:
       - Main (rear base) and FOB, each with its own arsenal box

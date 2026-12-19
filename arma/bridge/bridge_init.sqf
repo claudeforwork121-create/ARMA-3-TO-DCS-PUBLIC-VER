@@ -28,7 +28,7 @@ if (isNil "bridge_cfg") then {
         ["gun_spread_mil", 5],
         ["gun_ammo", "B_30mm_HE"],                            // used when weapon_map gives the fallback for the gun
         ["laser_hz", 5],
-        ["strobe_classes", ["ACE_IR_Strobe_Effect"]],         // attached-object classes that count as a lit strobe. VERIFY: attach one, run  attachedObjects player apply {typeOf _x}
+        ["strobe_classes", ["ACE_IR_Strobe_Effect"]],         // attached-object classes that count as a lit strobe (ACE attach creates this class and attaches it to the unit)
         ["smooth_tc", 0.08]
     ];
 };
@@ -229,7 +229,10 @@ if (isServer) then {
                 private _lt = laserTarget _u;
                 if (!isNull _lt) then {
                     private _p = getPosASL _lt;
-                    private _code = _u getVariable ["ace_laser_code", if (isNil "SCN_S") then { 1688 } else { SCN_S get "laser_code" }];
+                    // ACE sets ace_laser_code (on the unit, or the vehicle it lases from) only once the code is changed;
+                    // until then the laser is on ACE_DEFAULT_LASER_CODE (1111, ace_laser XEH_preInit). Without ACE: the scenario's code.
+                    private _code = _u getVariable ["ace_laser_code", (vehicle _u) getVariable ["ace_laser_code",
+                        missionNamespace getVariable ["ACE_DEFAULT_LASER_CODE", if (isNil "SCN_S") then { 1688 } else { SCN_S get "laser_code" }]]];
                     [createHashMapFromArray [["t", "laser"], ["id", _id], ["x", _p select 0], ["y", _p select 1], ["code", _code]]] call bridge_fnc_send;
                     bridge_laserOn set [_id, true];
                 } else {

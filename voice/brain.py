@@ -12,7 +12,7 @@ Output: a list of actions:
   ("send", message)    -> JSON to Arma through the bridge (design section 9)
   ("log", record)      -> [CAS] line for score.py
 
-Design: "AI CAS Pilot Design.md", sections 5 and 6. Standard library only.
+Design: "docs/design/ai-cas-pilot.md", sections 5 and 6. Standard library only.
 """
 import random
 import re

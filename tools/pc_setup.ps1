@@ -291,4 +291,4 @@ if ($Replay -and -not $Phase0) {
     }
 }
 
-Write-Host "`nDone. Next: FIRST BOOT.md in the repo, step by step." -ForegroundColor Cyan
+Write-Host "`nDone. Next: docs/first-boot.md in the repo, step by step." -ForegroundColor Cyan

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Debrief for AI CAS pilot and ISR sessions (AI CAS Pilot Design.md section 10).
+"""Debrief for AI CAS pilot and ISR sessions (docs/design/ai-cas-pilot.md section 10).
 
     python3 cas_score.py <arma.rpt> [--voice-log voice/cas_log.txt]
                          [--history scores/cas_history.csv] [--out report.md]

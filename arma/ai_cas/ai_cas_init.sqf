@@ -1,5 +1,5 @@
 /*
-    ai_cas_init.sqf  -  Arma side of the AI CAS pilot (AI CAS Pilot Design.md sections 3.2, 7, 9)
+    ai_cas_init.sqf  -  Arma side of the AI CAS pilot (docs/design/ai-cas-pilot.md sections 3.2, 7, 9)
 
     Setup (server; single player counts as server):
       1. @bridge loaded (bridge_x64.dll with the cas_* commands), BattlEye off.
@@ -199,7 +199,7 @@ aicas_fnc_targetPos = {
     };
     private _d = _t getOrDefault ["grid.digits", ""];
     if (_d == "") exitWith { [] };
-    private _g = [_d] call BIS_fnc_gridToPos;   // [[x, y], [w, h]]: corner and size of the square, in the map's own grid. VERIFY on first run
+    private _g = [_d] call BIS_fnc_gridToPos;   // [[x, y], [w, h]]: corner and size of the square, in the map's own grid (wiki). Corner + half size = centre
     if (_g isEqualTo [] || { (_g select 0) isEqualTo [] }) exitWith { [] };
     (_g select 0) params ["_x", "_y"];
     (_g select 1) params ["_w", "_h"];
@@ -215,7 +215,9 @@ aicas_fnc_spotNear = {
         private _lt = laserTarget _x;
         if (!isNull _lt) then {
             private _d = _lt distance2D _pos;
-            if (_d < _bd) then { _bd = _d; _best = [_lt, _x getVariable ["ace_laser_code", 1688]] };
+            // ACE sets ace_laser_code only once the code is changed; before that the laser is on ACE_DEFAULT_LASER_CODE (1111)
+            if (_d < _bd) then { _bd = _d; _best = [_lt, _x getVariable ["ace_laser_code", (vehicle _x) getVariable ["ace_laser_code",
+                missionNamespace getVariable ["ACE_DEFAULT_LASER_CODE", 1688]]]] };
         };
     } forEach (allPlayers + (allUnits select { !isNull laserTarget _x }));
     _best

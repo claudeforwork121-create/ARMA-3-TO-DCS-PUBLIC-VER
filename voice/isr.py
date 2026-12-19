@@ -1,4 +1,4 @@
-"""ISR drone operator for buddy nights (AI CAS Pilot Design.md section 8).
+"""ISR drone operator for buddy nights (docs/design/ai-cas-pilot.md section 8).
 
 Turns JTAC calls into isr_task messages for arma/ai_cas/ai_cas_isr.sqf and the drone's
 isr_event replies into radio calls. Same strict style as the 9-line parser: an unclear

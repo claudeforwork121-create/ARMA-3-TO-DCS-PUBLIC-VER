@@ -14,7 +14,7 @@ Training material for a solo JTAC in modded Arma 3 (ACE3, TFAR) working with one
 | `Ground Weapons for the Solo JTAC.md` | 14 | Blue and red infantry kits: ranges, safety distances, marking, threats to aircraft |
 | `Training Sources Review.md` | 12 | Which outside sources were checked; the crawl-walk-run kill house routine |
 | `cards/CAS Kneeboard Cards Set 2.pdf` (+ source HTML) | — | Cards 9–16, printable half-letter |
-| `../docs/Gori Ops Graphics.md` | — | Kill box, holding points, IPs and TRPs |
+| `../docs/ops-graphics.md` | — | Kill box, holding points, IPs and TRPs |
 
 ## What isn't here
 

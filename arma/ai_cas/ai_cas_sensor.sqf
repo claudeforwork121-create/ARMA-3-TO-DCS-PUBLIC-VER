@@ -5,7 +5,7 @@
         aicas_sensor   [x,y,z] ASL  where the pod's crosshairs are
         aicas_capture  object        what's captured (objNull = a ground point)
         aicas_fov      number        camera field of view (0.5 wide ... 0.015 narrow)
-        aicas_pipMode  number        0 TV, 2 white hot, 7 black hot  (setPiPEffect; VERIFY the numbers)
+        aicas_pipMode  number        0 TV, 2 thermal, 7 inverted thermal (setPiPEffect modes per the wiki; 2 should look white hot)
 
     Talk-on commands from the voice service (cas_cmd "sensor"):
         slew_dir  dir=N..NW|toward|away  m=metres      slew_to  grid.* (digits / trp / jtac)
