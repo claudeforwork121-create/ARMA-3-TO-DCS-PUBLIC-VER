@@ -155,6 +155,25 @@ def _loo(fitter, pts) -> Optional[float]:
     return _rms(errs)
 
 
+MIN_CHECKED = 4          # fewer landmarks can't be tested against each other: no PASS
+MAX_SCALE_ERR = 0.02     # the two maps differ by far less than 2 %; more means a wrong landmark
+MAX_ROT_DEG = 3.0        # grid convergence in the box is under 1 degree; more means a wrong landmark
+MAX_RMS_WRITE_M = 50.0   # a fit this bad is never written over the old transform without --force
+
+
+def _spread(pts) -> Tuple[float, float]:
+    """Standard deviation of the landmarks along their long and short axis (metres)."""
+    xs = [p[0][0] for p in pts]
+    ys = [p[0][1] for p in pts]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    sxx = sum((x - mx) ** 2 for x in xs) / len(xs)
+    syy = sum((y - my) ** 2 for y in ys) / len(ys)
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / len(xs)
+    tr, det = sxx + syy, sxx * syy - sxy * sxy
+    disc = math.sqrt(max(tr * tr / 4 - det, 0.0))
+    return math.sqrt(max(tr / 2 + disc, 0.0)), math.sqrt(max(tr / 2 - disc, 0.0))
+
+
 def cmd_fit(a: argparse.Namespace) -> None:
     base = Transform.load(a.transform)
     marks = read_landmarks(a.landmarks)
@@ -165,17 +184,31 @@ def cmd_fit(a: argparse.Namespace) -> None:
     pts = [(base.ll_to_local(m["lat"], m["lon"]), (m["x"], m["y"])) for m in used]
     n = len(pts)
 
+    # Landmarks along one road, river or rail line can't pin down an affine fit: it would
+    # squash the map flat and still report 0 m error. Similarity (scale + rotation) is safe.
+    major, minor = _spread(pts) if n >= 2 else (0.0, 0.0)
+    in_a_line = n >= 3 and minor < max(250.0, 0.1 * major)
+
     model = a.model
     if model == "auto":
-        model = "affine" if n >= 6 else "similarity" if n >= 2 else "translation"
+        model = "affine" if n >= 6 and not in_a_line else "similarity" if n >= 2 else "translation"
+    elif model == "affine" and in_a_line:
+        raise SystemExit(f"Landmarks are nearly in a line (spread {major:.0f} m x {minor:.0f} m): affine can't be fitted. "
+                         "Add points off to the side of the box, or use --model similarity.")
     fitter, need = FITTERS[model]
     if n < need:
         raise SystemExit(f"{model} needs at least {need} landmarks, you have {n}")
 
     # Compare all models the data supports
     print(f"{n} landmarks used ({len(marks) - n} skipped)\n")
+    if in_a_line:
+        print(f"Note: the landmarks lie nearly in a line (spread {major:.0f} m x {minor:.0f} m). "
+              "Affine is skipped; add points off to the side for a full fit.\n")
     print(f"{'model':<12}{'RMS m':>8}{'leave-one-out m':>18}")
     for name, (f, k) in FITTERS.items():
+        if name == "affine" and in_a_line:
+            print(f"{name:<12}  skipped (landmarks in a line)")
+            continue
         if n >= k:
             try:
                 m_ = f([p[0] for p in pts], [p[1] for p in pts])
@@ -211,7 +244,28 @@ def cmd_fit(a: argparse.Namespace) -> None:
         print(f"{m['name'][:27]:<28}{r:>8.2f}{x - d[0]:>8.1f}{y - d[1]:>8.1f}{hd:>16}{flag}")
 
     print(f"\nRMS {rms:.2f} m   max {mx:.2f} m   leave-one-out {('%.2f m' % loo) if loo is not None else 'n/a'}")
-    verdict = "PASS" if rms < PASS_RMS_M else "NOT YET"
+    # stretch along each axis (singular values of the 2x2 part): an affine fit can shear the
+    # map badly while its overall scale still looks like 1
+    tr2 = a1 * a1 + b1 * b1 + d1 * d1 + e1 * e1
+    det2 = abs(a1 * e1 - b1 * d1)
+    root = math.sqrt(max(tr2 * tr2 / 4 - det2 * det2, 0.0))
+    stretch = [math.sqrt(max(tr2 / 2 + root, 0.0)), math.sqrt(max(tr2 / 2 - root, 0.0))]
+    worst = max(stretch, key=lambda s: abs(s - 1))
+    problems = []
+    if abs(worst - 1) > MAX_SCALE_ERR:
+        problems.append(f"the map is stretched {(worst - 1) * 100:+.1f} % in one direction")
+    if abs(rot) > MAX_ROT_DEG:
+        problems.append(f"it is rotated {rot:+.1f} deg")
+    if rms > MAX_RMS_WRITE_M:
+        problems.append(f"the error is {rms:.0f} m")
+    bad_scale = bool(problems)
+    if bad_scale:
+        verdict = "FAIL: " + ", ".join(problems) + ". A landmark is probably wrong or mistyped"
+    elif n < MIN_CHECKED or loo is None:
+        verdict = (f"NOT CHECKED: with {n} landmark(s) the fit always looks perfect. "
+                   f"Use at least {MIN_CHECKED} (10-20 recommended) so each one is tested against the others")
+    else:
+        verdict = "PASS" if rms < PASS_RMS_M else "NOT YET"
     print(f"Target RMS < {PASS_RMS_M:.0f} m: {verdict}")
     if loo is not None and loo > 2 * rms and loo > PASS_RMS_M:
         print("Leave-one-out is much worse than RMS: add more landmarks or try --model similarity.")
@@ -227,6 +281,8 @@ def cmd_fit(a: argparse.Namespace) -> None:
         "created": _dt.datetime.now().isoformat(timespec="seconds"),
         "landmarks_file": os.path.basename(a.landmarks),
     }
+    if bad_scale and not a.force:
+        raise SystemExit(f"\nNot written: fix the landmarks (look at the '<- check' lines), or add --force to write it anyway.")
     out = Transform(utm_zone=base.utm_zone, origin_e=base.origin_e, origin_n=base.origin_n,
                     north=base.north, model=model, affine=aff, fit=fit, notes=base.notes)
     dest = a.out or a.transform
@@ -268,6 +324,7 @@ def main(argv=None) -> None:
     p.add_argument("--transform", required=True, help="transform.json from 'origin' (origin is kept)")
     p.add_argument("--model", default="auto", choices=["auto", "affine", "similarity", "translation"])
     p.add_argument("--out", help="write here instead of overwriting --transform")
+    p.add_argument("--force", action="store_true", help="write the transform even if the scale looks wrong")
     p.set_defaults(func=cmd_fit)
 
     p = sub.add_parser("convert", help="convert one point")

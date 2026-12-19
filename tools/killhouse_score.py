@@ -64,7 +64,20 @@ def parse(lines: List[str], seed: Optional[int] = None) -> List[Dict]:
         m = LINE.search(ln)
         if not m:
             continue
-        ev = dict(t=float(m.group(1)), ev=m.group(2), **parse_kv(m.group(3)))
+        try:
+            ev = dict(t=float(m.group(1)), ev=m.group(2), **parse_kv(m.group(3)))
+            # a line cut off or garbled (Arma crashed mid-write) is skipped, not fatal
+            for k in ("x", "y", "dur"):
+                if k in ev:
+                    float(ev[k])
+            for k in ("region", "id"):
+                if k in ev:
+                    int(ev[k])
+            need = {"POS": ("x", "y"), "DOOR_OUT": ("dur",), "ROOM": ("region",), "KILL": ("id",), "CIVHIT": ("id",)}
+            if any(k not in ev for k in need.get(ev["ev"], ())):
+                continue
+        except (ValueError, TypeError):
+            continue
         if ev["ev"] == "START":
             runs.append([])
         if runs:

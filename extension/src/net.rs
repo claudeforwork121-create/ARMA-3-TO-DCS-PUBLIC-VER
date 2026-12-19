@@ -58,7 +58,10 @@ impl Bridge {
             let (running, stats, tf, warned) = (running.clone(), stats.clone(), tf.clone(), warned.clone());
             std::thread::spawn(move || {
                 let mut buf = [0u8; 4096];
-                let mut seq = SeqTracker::default();
+                // one tracker per DCS script: Export.lua (jet, hello) and the mission script
+                // (weapons) count seq separately, so a shared tracker dropped weapon messages
+                // whenever the jet's count was less than 1000 ahead of the weapons'
+                let mut seq = [SeqTracker::default(), SeqTracker::default()];
                 while running.load(Ordering::SeqCst) {
                     let n = match sock.recv(&mut buf) {
                         Ok(n) => n,
@@ -72,7 +75,7 @@ impl Bridge {
                             continue;
                         }
                     };
-                    if !seq.accept(msg.seq()) {
+                    if !seq[msg.stream()].accept(msg.seq()) {
                         stats.stale.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
@@ -177,10 +180,36 @@ mod tests {
         let v: serde_json::Value = serde_json::from_slice(&buf[..n]).unwrap();
         assert_eq!(v["t"], "laser");
         assert!((v["lon"].as_f64().unwrap() - 44.113938).abs() < 1e-4);
-        assert!(b.send(r#"{"t":"laser","x":1,"y":1,"code":9999}"#).contains("invalid laser code"));
+        // a code DCS can't use still goes through: bridge_ms.lua falls back to 1688 and warns the pilot
+        assert_eq!(b.send(r#"{"t":"laser","id":"SABER 11","x":8000,"y":8000,"code":1111}"#), "ok");
+        assert!(dcs_rx.recv(&mut buf).is_ok());
+        assert!(b.send(r#"{"t":"laser","x":1,"y":1}"#).contains("code"));
 
         std::thread::sleep(Duration::from_millis(100));
-        assert_eq!(b.stats.sqf(), "[4,1,1,2,1,1,1]");
+        assert_eq!(b.stats.sqf(), "[4,1,1,2,2,1,1]");
+        b.stop();
+    }
+
+    #[test]
+    fn weapons_not_dropped_behind_the_jet_stream() {
+        // Export.lua has sent 500 jet updates (seq 500); the mission script's first weapon is seq 1.
+        let dcs_rx = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let (txc, rxc) = mpsc::channel::<(String, String)>();
+        let b = Bridge::start(0, dcs_rx.local_addr().unwrap(), tf(), wm(), move |f, d| {
+            let _ = txc.send((f.to_string(), d));
+        })
+        .unwrap();
+        let tx = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let to = ("127.0.0.1", b.local_port);
+        tx.send_to(br#"{"t":"jet","seq":500,"ts":17,"lat":41.98,"lon":44.11,"agl":900,"hdg":0,"pitch":0,"bank":0}"#, to).unwrap();
+        tx.send_to(br#"{"t":"wshot","seq":1,"ts":17,"id":9,"type":"GBU_12","lat":41.98,"lon":44.11,"agl":900}"#, to).unwrap();
+        tx.send_to(br#"{"t":"jet","seq":501,"ts":17,"lat":41.98,"lon":44.11,"agl":900,"hdg":0,"pitch":0,"bank":0}"#, to).unwrap();
+        tx.send_to(br#"{"t":"wimp","seq":2,"ts":40,"id":9,"type":"GBU_12","lat":41.98,"lon":44.11}"#, to).unwrap();
+        tx.send_to(br#"{"t":"wimp","seq":2,"ts":40,"id":9,"type":"GBU_12","lat":41.98,"lon":44.11}"#, to).unwrap(); // real duplicate
+        let got: Vec<String> = (0..4).map(|_| rxc.recv_timeout(Duration::from_secs(2)).unwrap().0).collect();
+        assert_eq!(got, ["jet", "wshot", "jet", "wimp"]);
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(b.stats.stale.load(Ordering::Relaxed), 1);
         b.stop();
     }
 }

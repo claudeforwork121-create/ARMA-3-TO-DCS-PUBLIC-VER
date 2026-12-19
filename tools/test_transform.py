@@ -207,6 +207,53 @@ class TestCalibrateEndToEnd(unittest.TestCase):
             self.assertLess(fitted["fit"]["rms_m"], 2.0)
             self.assertAlmostEqual(fitted["fit"]["scale_ppm"], 300, delta=60)
 
+    def _fit(self, rows, *extra):
+        """Write rows to a landmarks file next to a fresh Gori transform and run fit."""
+        d = tempfile.mkdtemp()
+        tj, lm = os.path.join(d, "transform.json"), os.path.join(d, "landmarks.csv")
+        with redirect_stdout(io.StringIO()):
+            calibrate.main(["origin", "--lat", str(GORI[0]), "--lon", str(GORI[1]), "--out", tj])
+        base = bt.Transform.load(tj)
+        with open(lm, "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["name", "lat", "lon", "arma_x", "arma_y", "dcs_ground_m", "arma_ground_m", "use", "notes"])
+            for i, (u, v, dx, dy) in enumerate(rows):
+                lat, lon = bt.utm_to_ll(u + base.origin_e, v + base.origin_n, 38)
+                x, y = _distort(u, v)
+                w.writerow([f"lm{i}", f"{lat:.7f}", f"{lon:.7f}", f"{x + dx:.2f}", f"{y + dy:.2f}", "", "", "y", ""])
+        out = io.StringIO()
+        try:
+            with redirect_stdout(out):
+                calibrate.main(["fit", "--landmarks", lm, "--transform", tj, *extra])
+        except SystemExit as e:
+            out.write(f"\nEXIT {e}")
+        return out.getvalue(), _read_json(tj)
+
+    def test_landmarks_in_a_line_do_not_squash_the_map(self):
+        # six points along one straight road, with the noise real measurements have
+        rnd = random.Random(1)
+        rows = [(2000 + 2000 * i, 3000 + 1500 * i, rnd.gauss(0, 1), rnd.gauss(0, 1)) for i in range(6)]
+        text, fitted = self._fit(rows)
+        self.assertIn("nearly in a line", text)
+        self.assertEqual(fitted["model"], "similarity")
+        self.assertLess(abs(fitted["fit"]["scale_ppm"]), 2000)
+        text, _ = self._fit(rows, "--model", "affine")
+        self.assertIn("EXIT", text)
+
+    def test_one_landmark_is_not_a_pass(self):
+        text, _ = self._fit([(8000, 8000, 0, 0)])
+        self.assertIn("NOT CHECKED", text)
+        self.assertNotIn(": PASS", text)
+
+    def test_mistyped_landmark_fails_and_is_not_written(self):
+        rnd = random.Random(3)
+        rows = [(rnd.uniform(500, 15500), rnd.uniform(500, 15500), 0, 0) for _ in range(6)]
+        rows[2] = (rows[2][0], rows[2][1], 10000, 0)   # arma_x typed with an extra digit's worth
+        text, fitted = self._fit(rows)
+        self.assertIn("FAIL", text)
+        self.assertIn("Not written", text)
+        self.assertEqual(fitted["model"], "identity")     # the old transform is still there
+
 
 if __name__ == "__main__":
     unittest.main()

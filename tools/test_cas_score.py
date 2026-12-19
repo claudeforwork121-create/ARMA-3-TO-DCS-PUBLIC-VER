@@ -35,6 +35,11 @@ class T(unittest.TestCase):
         self.assertIn("laser_code: **missed**", txt)
         self.assertEqual((R["fumbles"], R["talk_ons"]), (1, 1))
 
+    def test_garbled_lines_are_skipped(self):
+        bad = RPT + [" 0:07:00 [CAS]|1..0|PUSH|hdg=1", " 0:07:01 [CAS]|.|PUSH|", " 0:07:02 [ISR]|x|bda|"]
+        R = cas_score.analyse(cas_score.parse_rpt(bad), cas_score.parse_voice(VOICE))
+        self.assertEqual(R["pushes"], 2)
+
     def test_release_without_clearance_fails(self):
         bad = [" [CAS]|1.00|PUSH|hdg=1", " [CAS]|2.00|RELEASE|kind=bomb",
                " [CAS]|9.00|IMPACT|miss_m=50;friendly_m=200;kind=bomb"]

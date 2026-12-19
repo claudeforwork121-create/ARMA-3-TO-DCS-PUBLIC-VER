@@ -71,10 +71,19 @@ if (isServer) then {
     bridge_gunAmmo = bridge_cfg get "gun_ammo";
     bridge_lastJetLog = 0;
 
+    // a JSON string literal: quotes and backslashes escaped, control characters made spaces
+    // (a callsign, player name or notice text with a " in it would otherwise break the whole message)
+    bridge_fnc_jsonStr = {
+        params ["_s"];
+        private _o = [34];
+        { if (_x == 34 || { _x == 92 }) then { _o pushBack 92; _o pushBack _x } else { _o pushBack ([_x, 32] select (_x < 32)) } } forEach toArray _s;
+        _o pushBack 34;
+        toString _o
+    };
     bridge_fnc_send = {
         params ["_hash"];
         private _pairs = [];
-        { _pairs pushBack format ["""%1"":%2", _x, if (_y isEqualType "") then { format ["""%1""", _y] } else { str _y }] } forEach _hash;
+        { _pairs pushBack format ["%1:%2", [_x] call bridge_fnc_jsonStr, if (_y isEqualType "") then { [_y] call bridge_fnc_jsonStr } else { str _y }] } forEach _hash;
         private _json = "{" + (_pairs joinString ",") + "}";
         ("bridge" callExtension ["send", [_json]]) select 0
     };

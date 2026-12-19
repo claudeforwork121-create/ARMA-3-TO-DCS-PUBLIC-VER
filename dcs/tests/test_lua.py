@@ -1,6 +1,9 @@
 """Run the DCS Lua against a stubbed DCS API (lupa).  python3 -m unittest test_lua -v"""
 import json, os, unittest
-import lupa
+try:
+    import lupa.lua51 as lupa   # DCS runs Lua 5.1: test on the same version when lupa ships it
+except ImportError:
+    import lupa
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -111,7 +114,7 @@ class MissionScript(unittest.TestCase):
 
     def test_syntax_all(self):
         L = lupa.LuaRuntime()
-        chk = L.eval("function(s) local f, e = load(s) return f ~= nil, e end")
+        chk = L.eval("function(s) local f, e = (loadstring or load)(s) return f ~= nil, e end")
         for rel in ("bridge_ms.lua", "Scripts/ArmaBridgeExport.lua", "Scripts/Hooks/ArmaBridge.lua", "ArmaBridge_OpsGraphics.lua"):
             with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
                 ok, err = chk(f.read())
@@ -219,6 +222,19 @@ class MissionScript(unittest.TestCase):
         self.assertAlmostEqual(j["hdg"], 1.5)
         self.assertEqual(j["flaps"], 0.5)
         self.assertEqual(L.eval("prev_called"), 3)     # chained the previous export function
+        # a nan or inf from DCS must not turn the update into invalid JSON
+        L.execute("LoGetVectorVelocity = function() return { x = 0/0, y = 1/0, z = 150 } end; t = 11; LuaExportAfterNextFrame()")
+        last = json.loads(L.eval("sent[#sent]"))
+        self.assertEqual(last["vel"], [0, 150, 0])
+
+    def test_mission_numbers_keep_precision(self):
+        L = lupa.LuaRuntime()
+        L.execute(STUB)
+        with open(os.path.join(ROOT, "bridge_ms.lua"), encoding="utf-8") as f:
+            L.execute(f.read())
+        # 41.9841853 must survive to about 1 cm, not be cut to 41.98419 (about 1 m)
+        self.assertAlmostEqual(float(L.eval("ArmaBridge.json(41.9841853)")), 41.9841853, places=7)
+        self.assertEqual(L.eval("ArmaBridge.json(0/0)"), "0")
 
 
 if __name__ == "__main__":

@@ -214,6 +214,15 @@ class ScoreTest(unittest.TestCase):
     def test_clean_run_is_Q(self):
         r = self.score()
         self.assertEqual(r["rooms_entered"], r["rooms"], r["missed_rooms"])
+
+    def test_garbled_lines_are_skipped(self):
+        lines = synth_events(self.L)
+        lines.insert(len(lines) // 2, ' 12:00:00 "[KH]|9.0|POS|x=abc;y=1"')
+        lines.insert(len(lines) // 2, ' 12:00:00 "[KH]|9.5|POS|y=1"')
+        lines.insert(len(lines) // 2, ' 12:00:00 "[KH]|9.6|KILL|id="')
+        lines.insert(len(lines) // 2, ' 12:00:00 "[KH]|9.7|ROOM|region=r2"')
+        r = S.score_run(S.parse(lines, self.L["seed"]), self.L)
+        self.assertEqual(r["grade"], "Q", r["off"])
         self.assertEqual(r["hostiles_killed"], r["hostiles"])
         self.assertEqual(r["funnels"], [])
         self.assertEqual(r["glass_missed"], [])

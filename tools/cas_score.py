@@ -45,7 +45,11 @@ def parse_rpt(lines: List[str]) -> List[Dict]:
             if "=" in part:
                 k, v = part.split("=", 1)
                 kv[k] = v
-        out.append({**kv, "src": m.group(1), "t": float(m.group(2)), "line": m.group(3)})
+        try:
+            t = float(m.group(2))
+        except ValueError:
+            continue   # a line cut off or garbled (Arma crashed mid-write): skip it, keep the rest
+        out.append({**kv, "src": m.group(1), "t": t, "line": m.group(3)})
     return out
 
 

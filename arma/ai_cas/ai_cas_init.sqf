@@ -86,13 +86,23 @@ aicas_fnc_ammo = {
     _r
 };
 
+// a JSON string literal: quotes and backslashes escaped, control characters made spaces
+// (a vehicle display name or description with a " in it would otherwise break the whole message)
+aicas_fnc_jsonStr = {
+    params ["_s"];
+    private _o = [34];
+    { if (_x == 34 || { _x == 92 }) then { _o pushBack 92; _o pushBack _x } else { _o pushBack ([_x, 32] select (_x < 32)) } } forEach toArray _s;
+    _o pushBack 34;
+    toString _o
+};
+
 aicas_fnc_send = {
     // _kv: [[key, value], ...] for "data"; numbers and strings only
     params ["_ev", ["_kv", []]];
     _kv = _kv + [["sig", parseNumber ((call aicas_fnc_sig) toFixed 2)]];   // radio signal for the voice
     private _data = (_kv apply {
         private _v = _x select 1;
-        format ['"%1":%2', _x select 0, if (_v isEqualType "") then { format ['"%1"', _v] } else { if (_v isEqualType true) then { ["false", "true"] select _v } else { str _v } }]
+        format ['%1:%2', [_x select 0] call aicas_fnc_jsonStr, if (_v isEqualType "") then { [_v] call aicas_fnc_jsonStr } else { if (_v isEqualType true) then { ["false", "true"] select _v } else { str _v } }]
     }) joinString ",";
     private _json = format ['{"t":"cas_event","ev":"%1","data":{%2}}', _ev, _data];
     private _r = "bridge" callExtension ["cas_send", [_json]];

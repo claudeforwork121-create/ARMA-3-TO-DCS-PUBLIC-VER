@@ -43,6 +43,12 @@ class Score(unittest.TestCase):
         self.assertEqual(R["grades"], dict(G="Q", H="Q", S="Q", K="Q"))
         self.assertAlmostEqual(R["t_ci_ch"], 4.0, places=2)
 
+    def test_garbled_lines_are_skipped(self):
+        # Arma crashing mid-write leaves half lines; the rest of the debrief must survive
+        bad = BASE[:3] + ["[SCN]|61-.0|CHECK_IN|", "[BRG]|4", "[SCN]|abc|LASER|x=1"] + BASE[3:]
+        R = score.analyse(score.parse(rpt(bad)))
+        self.assertEqual(len(R["attacks"]), 1)
+
     def test_safety_failures(self):
         lines = BASE + [
             "[SCN]|500.0|ABORT|",
