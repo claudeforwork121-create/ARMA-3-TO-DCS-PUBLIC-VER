@@ -154,3 +154,5 @@ Antistasi's own war-level pressure (counterattacks on held towns and the FOB) ke
 - A spot for Main on Chernarus 2020, and the travel times to likely FOB sites.
 - Antistasi's extension hooks for the arsenal, HQ and supports.
 - Save size and load time after a long campaign (Antistasi saves to your profile).
+
+> **Newer design notes (19 Dec 2026):** [campaign-notes-2026-12-19.md](campaign-notes-2026-12-19.md): difficulty modes, saves, persistent wounds, op board, enemy AI personalities, evidence and civilian alert chain, cameras, cTab feeds, minimal HUD, dark nights. Not built yet.

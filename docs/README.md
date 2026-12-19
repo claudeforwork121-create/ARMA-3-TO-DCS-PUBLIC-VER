@@ -35,3 +35,4 @@
 | [development.md](development.md) | Repository layout, tests, builds and conventions |
 
 - [later.md](later.md): parked ideas for later
+- [design/campaign-notes-2026-12-19.md](design/campaign-notes-2026-12-19.md): campaign design notes from 19 Dec 2026 (not built yet)
