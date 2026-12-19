@@ -8,12 +8,12 @@ Nothing in this project has run inside Arma or DCS yet. Expect a few fixes on th
 
 - Steam: subscribe to both presets in `docs/` (Shared + Client Only) so the ~116 GB download is done before you want to play.
 - Install Python 3.11 (python.org, tick **Add to PATH**) and TeamSpeak 3 (for ACRE2).
-- Download PMC Georgia Tskhinvali (torrent, 1 GB) from pmctactical.org: `docs/Georgia Terrain.md`.
+- Download PMC Georgia Tskhinvali (torrent, 1 GB) from pmctactical.org: `docs/setup/georgia-terrain.md`.
 
 ## 1. Install (about 30 min, mostly downloads)
 
 1. Arma 3 Launcher → **Mods → Preset → Import** both `docs\Arma Preset - Shared.html` and `docs\Arma Preset - Client Only.html`. Let Steam finish.
-2. Put the PMC Georgia terrain .7z files in Downloads (`docs/Georgia Terrain.md`).
+2. Put the PMC Georgia terrain .7z files in Downloads (`docs/setup/georgia-terrain.md`).
 3. Double-click **`install\Install Long Haul.bat`**. It installs Python if needed, the voice packages and Whisper model, Piper and its voice, `@bridge`, `@long_haul` and the terrain, then makes the launchers in a **Long Haul** folder on the Desktop. Fix any TODO it lists and run it again.
 
 ## 2. Self-test (5 min)
@@ -49,16 +49,24 @@ Double-click **AI Pilot**. Hold Caps Lock and talk.
 ## 7. Then, in this order
 
 1. Phase 0 tests 1–8 for the DCS bridge (`phase0/README.md`); your buddy runs the DCS ones.
-2. Phase 0 tests 9–14 for the AI pilot (`AI CAS Pilot Design.md` section 11).
+2. Phase 0 tests 9–14 for the AI pilot (`docs/design/ai-cas-pilot.md` section 11).
 3. Kill house (`arma/killhouse/README.md`).
 4. Replays: Drewski Replay Tools → **Mission recorder** → `firstboot\mission.sqm` → **Install recorder**. Play, then **Replay converter** on the RPT.
 5. Campaign in Eden (`arma/campaign/README.md`): haul one crate, request one vehicle, start "Establish the FOB" from the box and clear it.
 6. **The real thing, Antistasi Ultimate:** Play Long Haul already loads `@long_haul`. Follow `mod/README.md` for the lobby settings, the HQ, then "Establish Main here".
 
+## 8. Bridge bring-up, after Phase 0
+
+1. Without DCS: with `bridge\bridge_init.sqf` running, `python3 tools/replay.py attack --tx <x> --ty <y> --send`. A bomb should land at the point and `[BRG]` lines appear in the RPT.
+2. With DCS: install the three DCS scripts (`dcs/`), place `JTAC_PROXY`, fly a pass on a target and lase it.
+3. Fill `config/weapon_map.json` from the bridge's `unmapped` counter and the Volume 4 dump script.
+4. Survey the TRPs, calibrate (`docs/calibration.md`), and re-run `tools/ops_graphics.py --transform config/transform.json`.
+5. First generated scenario: `tools/scenario_gen.py --mode cas_dry --difficulty 0`, fly it, then score it with `tools/score.py`.
+
 ## Known gaps (not fixable before the PC is back)
 
 | Gap | Why | What happens meanwhile |
 |---|---|---|
-| Arma terrain for the DCS Gori box | PMC Georgia Tskhinvali is the pick (`docs/Georgia Terrain.md`); it needs downloading by torrent, checking that it covers Gori, and calibrating | Until then, DCS bombs land at the right coordinates on different ground |
-| `weapon_map.json`: GBU-31, Mk-84, CBUs | Need the in-game class dump | Those use the Mk-82 fallback and log `AMMO_MISSING` |
-| Anything marked **VERIFY** | Needs the game | The self-test or the first-run checks catch it |
+| Arma terrain for the DCS Gori box | PMC Georgia Tskhinvali is the pick (`docs/setup/georgia-terrain.md`); it needs downloading by torrent, checking that it covers Gori, and calibrating | Until then, DCS bombs land at the right coordinates on different ground |
+| `weapon_map.json`: GBU-31, Mk-84, CBUs | No exact RHS class known yet | The bridge searches the loaded mods by keyword (`kw:` entries) and falls back to the Mk-82 only if nothing matches, logging `AMMO_MISSING` |
+| Items that need the game | Behaviour only Arma or DCS can show | `docs/status.md` lists each one and the test that settles it |

@@ -3,7 +3,7 @@
 Standard library only. Strict on purpose: a field it can't read comes back missing,
 and the pilot brain asks "say again line N". It never guesses.
 
-Formats follow the public JP 3-09.3 9-line. See "AI CAS Pilot Design.md", section 4.
+Formats follow the public JP 3-09.3 9-line. See "docs/design/ai-cas-pilot.md", section 4.
 """
 import re
 

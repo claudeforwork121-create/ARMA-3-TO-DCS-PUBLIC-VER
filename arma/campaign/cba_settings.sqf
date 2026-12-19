@@ -1,7 +1,8 @@
-// Operation Long Haul: server-forced CBA settings (see "Campaign Design - Operation Long Haul.md", section 3).
+// Operation Long Haul: server-forced CBA settings (see "docs/design/campaign.md", section 3).
 // Starting values. Tune them in Phase 0 by getting shot on purpose.
-// Setting names follow ACE3 medical as of 2024-2026. VERIFY against your ACE version:
-// open Options > Addon Options > ACE Medical in game and compare the names.
+// Every name and list value below was checked against the ACE3 source (initSettings.inc.sqf of
+// medical, medical_damage, medical_statemachine, medical_status, medical_treatment) on 2026-12-19.
+// If ACE renames one later, CBA ignores it silently: compare with Options > Addon Options > ACE Medical.
 // Put this file in the mission root (or the server's userconfig) as cba_settings.sqf.
 
 // Survivability: limb hits never kill outright
@@ -17,5 +18,5 @@ force ace_medical_limping = 1;                           // leg wounds still slo
 force ace_medical_fractures = 1;                         // fractures on; a splint is needed
 
 // Treatment (with KAT loaded, KAT's own settings layer on top)
-force ace_medical_treatment_advancedBandages = 1;
-force ace_medical_treatment_woundReopenChance = 0.5;
+force ace_medical_treatment_advancedBandages = 2;          // 2 = enabled, wounds can reopen (1 would make the next line do nothing)
+force ace_medical_treatment_woundReopenChance = 0.5;       // half ACE's default chance

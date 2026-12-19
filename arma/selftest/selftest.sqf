@@ -216,7 +216,7 @@ if (fileExists (LH_root + "bridge\weapon_map.json")) then {
 if (fileExists (LH_root + "bridge\bridge_init.sqf") && { ["tskhinvali", toLower worldName] call BIS_fnc_inString || { ["sokhumi", toLower worldName] call BIS_fnc_inString } || { ["georgia", toLower worldName] call BIS_fnc_inString } }) then {
     ["PASS", "terrain", format ["%1 is a real-world Georgia map. Next: calibrate (README) until RMS < 5 m", worldName]] call _add;
 } else { if (fileExists (LH_root + "bridge\bridge_init.sqf")) then {
-    ["WARN", "terrain", format ["map is %1. The DCS bridge assumes an Arma map matching the 16 km Gori box; until that exists, bombs land at the right coordinates on different ground. Use PMC Georgia Tskhinvali (docs/Georgia Terrain.md)", worldName]] call _add;
+    ["WARN", "terrain", format ["map is %1. The DCS bridge assumes an Arma map matching the 16 km Gori box; until that exists, bombs land at the right coordinates on different ground. Use PMC Georgia Tskhinvali (docs/setup/georgia-terrain.md)", worldName]] call _add;
 } };
 
 // ------------------------------------------------------------ summary

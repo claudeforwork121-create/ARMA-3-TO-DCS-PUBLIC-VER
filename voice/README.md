@@ -1,6 +1,6 @@
 # Voice service: AI CAS pilot
 
-Push-to-talk → Whisper (CPU) → 9-line parser → pilot brain → Arma, with Piper speaking the pilot's replies. Design: `../AI CAS Pilot Design.md`.
+Push-to-talk → Whisper (CPU) → 9-line parser → pilot brain → Arma, with Piper speaking the pilot's replies. Design: `../docs/design/ai-cas-pilot.md`.
 
 | File | What |
 |---|---|

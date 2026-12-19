@@ -221,4 +221,4 @@ These feed Training Ladder **J9** and the night currency rule.
 ## 14. Sources
 - JFIRE (2023) IR brevity and IR pointer warnings, via Volumes 1 §3.6 and 2 §7.2 of this set. In your folder.
 - JP 3-09.3 *Close Air Support* (2009), Appendix C night planning, via Volume 3 §13. In your folder.
-- Volumes 1, 2, 3, 5, 7, 9 of this set; DCS-Arma Bridge Design §7 and Phase 0 Test 3.
+- Volumes 1, 2, 3, 5, 7, 9 of this set; the bridge design (`docs/design/bridge.md`) §7 and Phase 0 Test 3.

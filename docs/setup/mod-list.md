@@ -2,7 +2,7 @@
 
 Checked on the Steam Workshop 15–16 Dec 2026: 55 mods, all live. About **116 GB** plus a few small dependencies whose sizes weren't fetched. **No paid DLC needed.**
 
-## Two presets (in this folder)
+## Two presets (in `docs/`)
 
 - **Arma Preset - Shared.html**: everyone who plays, and the server, loads these.
 - **Arma Preset - Client Only.html**: sound, effects and the replay viewer; only you need them.
@@ -79,7 +79,7 @@ Import each one in the Arma 3 Launcher (Mods > Preset > Import), or drag the fil
 
 | Mod | Where | Size | Why |
 |---|---|---|---|
-| PMC Georgia Tskhinvali v0.1 | pmctactical.org/arma3/downloads.php (torrent) | 1.03 GB | Real-world terrain for the DCS bridge's Gori box. Needs CUP Terrains Core. See `Georgia Terrain.md` |
+| PMC Georgia Tskhinvali v0.1 | pmctactical.org/arma3/downloads.php (torrent) | 1.03 GB | Real-world terrain for the DCS bridge's Gori box. Needs CUP Terrains Core. See `docs/setup/georgia-terrain.md` |
 
 ## Left out on purpose
 

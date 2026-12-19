@@ -1,5 +1,5 @@
 /*
-    ai_cas_isr.sqf  -  ISR drone for buddy nights (AI CAS Pilot Design.md section 8)
+    ai_cas_isr.sqf  -  ISR drone for buddy nights (docs/design/ai-cas-pilot.md section 8)
 
     Load after ai_cas_init.sqf (it uses the same extension link):
         [] execVM "ai_cas\ai_cas_init.sqf";

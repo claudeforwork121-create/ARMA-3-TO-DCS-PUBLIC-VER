@@ -10,7 +10,7 @@ A campaign of 100+ hours for the solo JTAC (and your buddy on DCS nights), built
 - **Sides:** US SOF (RHS USAF) against an occupying Russian force (RHS AFRF).
 - **Later:** a full Caucasus map grown out of the Gori box, so the DCS bridge works across the whole campaign. Until then, DCS sessions run on the Gori box.
 
-Related designs: `AI CAS Pilot Design.md` (AI pilot and ISR ladder) and `arma/progression/README.md` (Bivouac tiers).
+Related designs: `docs/design/ai-cas-pilot.md` (AI pilot and ISR ladder) and `arma/progression/README.md` (Bivouac tiers).
 
 ## 2. What Antistasi provides and what the extension changes
 
@@ -47,7 +47,7 @@ ACE settings (CBA `cba_settings.sqf`, server-forced). **Starting values, tune th
 - **KAT** adds airway and breathing problems. Head and chest hits are the dangerous ones, as they should be.
 - **When you do die:** you respawn at the FOB and lose the kit you had on you. Anything above tier 0 you lose has to come back from the rear base by logistics run (section 4). That makes death costly without ending the campaign.
 
-The exact setting names are from ACE's CBA settings as I know them. **VERIFY** against your ACE version on first launch, because names change between versions.
+The setting names and values were checked against the ACE3 source on 2026-12-19 (`docs/status.md`). If a later ACE version renames one, CBA ignores it silently, so compare with Addon Options after big ACE updates.
 
 ## 4. Rear base and FOB
 

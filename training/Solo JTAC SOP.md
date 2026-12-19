@@ -31,7 +31,7 @@ The pilot is in DCS, so he can't hear ACRE2. Voice between you runs on **Discord
 - One voice channel just for TAD (e.g. `#tad`). Nobody else joins it during a mission.
 - **Push-to-talk only**, no voice activity, so game noise and ground chatter don't key the net.
 - Turn off Discord's noise suppression if it clips radio-style short calls; test a full 9-line once.
-- ACRE2 still needs **TeamSpeak** (with the ACRE2 plugin) for in-game radio voice with your second troop. When he's there you run both: TeamSpeak/ACRE2 for ground, Discord for the pilot. Solo, TeamSpeak is optional. Setup: `docs/ACRE2 Setup for the JTAC.md`.
+- ACRE2 still needs **TeamSpeak** (with the ACRE2 plugin) for in-game radio voice with your second troop. When he's there you run both: TeamSpeak/ACRE2 for ground, Discord for the pilot. Solo, TeamSpeak is optional. Setup: `docs/setup/acre2-jtac.md`.
 
 **Rules:**
 - **Put Discord TAD on a different push-to-talk key** from every ACRE2 transmit key so you never send a 9-line into the game world or a ground call to the pilot.

@@ -1,6 +1,6 @@
 # AI CAS pilot and ISR drone (Arma side)
 
-Design: `../../AI CAS Pilot Design.md`. Voice side: `../../voice/`.
+Design: `../../docs/design/ai-cas-pilot.md`. Voice side: `../../voice/`.
 
 | File | What |
 |---|---|

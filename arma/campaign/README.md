@@ -1,6 +1,6 @@
 # Operation Long Haul (campaign core)
 
-Design: `../../Campaign Design - Operation Long Haul.md`.
+Design: `../../docs/design/campaign.md`.
 
 | File | What |
 |---|---|
