@@ -17,7 +17,7 @@ Last updated 2026-12-19. **Nothing has run inside Arma 3 or DCS yet.** Everythin
 | Debrief tools (scenario, CAS, kill house) | Tested, including damaged log lines | `tools/` |
 | Self-test | Written; mod names checked against source | `arma/selftest/` |
 | One-click installer and Steam presets | Written | `install/`, `docs/Arma Preset - *.html` |
-| Terrain | PMC Georgia Tskhinvali chosen; not downloaded or calibrated | [setup/georgia-terrain.md](setup/georgia-terrain.md) |
+| Terrain | PMC Georgia Tskhinvali downloaded (all packs complete, checked 2026-12-19); not yet unpacked or calibrated, waits for the PC | [setup/georgia-terrain.md](setup/georgia-terrain.md) |
 | Phase 0 tests | Written, waiting on the PC (and a DCS pilot for Tests 1, 2, 3, 8) | `phase0/` |
 
 ## Open questions settled from source (2026-12-19)
