@@ -56,7 +56,10 @@ camp_fnc_forwardSupply = {
 };
 camp_fnc_setupFwdBox = {
     if (!hasInterface || { isNil "camp_fwdBox" } || { isNull camp_fwdBox } || { isNil "ace_arsenal_fnc_initBox" }) exitWith {};
+    // runs from the JIP queue and again from the action setup: only once per crate
+    if (!isNil "camp_fwdBoxDone" && { camp_fwdBoxDone isEqualTo camp_fwdBox }) exitWith {};
     [camp_fwdBox, call camp_fnc_fobItems, false] call ace_arsenal_fnc_initBox;
+    camp_fwdBoxDone = camp_fwdBox;
 };
 
 // ------------------------------------------------------------ supply helicopter
@@ -137,24 +140,34 @@ camp_fnc_ewLoop = {
 camp_fnc_flagActions = {
     if (!hasInterface) exitWith {};
     waitUntil { !isNil "camp_state" };
-    if (!isNil "camp_fob_box") then {
-        camp_fob_box addAction ["<t color='#9fe870'>Request partisan fireteam</t>", { [player] remoteExec ["camp_fnc_partisans", 2] }, nil, 1.1, false, true, "",
-            "'partisans' in (camp_state getOrDefault ['flags', []])", 5];
-        camp_fob_box addAction ["<t color='#9fe870'>Forward supply point: drop a crate where you stand (next use)</t>", { player setVariable ["camp_wantFwd", true] }, nil, 1.0, false, true, "",
-            "'forward_supply' in (camp_state getOrDefault ['flags', []])", 5];
-    };
     // the forward crate is placed from the player's own action menu, anywhere within 3 km
     player addAction ["<t color='#9fe870'>Set up forward supply point here</t>", { player setVariable ["camp_wantFwd", false]; [player] remoteExec ["camp_fnc_forwardSupply", 2] }, nil, 0.3, false, true, "",
         "player getVariable ['camp_wantFwd', false] && { 'forward_supply' in (camp_state getOrDefault ['flags', []]) }"];
-    if (!isNil "camp_main_box" && { !isNil "PROG_cat" }) then {
-        {
-            private _cat = _x select 0;
-            camp_main_box addAction [format ["<t color='#7fd3ff'>Haul by helicopter: %1 crate</t>", _x select 1],
-                { params ["", "", "", "_cat"]; [_cat, [_cat] call camp_fnc_earnedIn, player] remoteExec ["camp_fnc_helo", 2] },
-                _cat, 1.0, false, true, "", "'supply_helo' in (camp_state getOrDefault ['flags', []])", 5];
-        } forEach (PROG_cat get "categories");
-    };
     if (!isNil "camp_fwdBox") then { call camp_fnc_setupFwdBox };
+    // Under Antistasi the server makes the boxes later (after the HQ is placed, after "Establish Main here"),
+    // and a box can be replaced, so keep looking and add the actions once per box object.
+    private _doneFob = objNull;
+    private _doneMain = objNull;
+    while { true } do {
+        private _fob = missionNamespace getVariable ["camp_fob_box", objNull];
+        if (!isNull _fob && { _fob isNotEqualTo _doneFob }) then {
+            _fob addAction ["<t color='#9fe870'>Request partisan fireteam</t>", { [player] remoteExec ["camp_fnc_partisans", 2] }, nil, 1.1, false, true, "",
+                "'partisans' in (camp_state getOrDefault ['flags', []])", 5];
+            _fob addAction ["<t color='#9fe870'>Forward supply point: drop a crate where you stand (next use)</t>", { player setVariable ["camp_wantFwd", true] }, nil, 1.0, false, true, "",
+                "'forward_supply' in (camp_state getOrDefault ['flags', []])", 5];
+            _doneFob = _fob;
+        };
+        private _main = missionNamespace getVariable ["camp_main_box", objNull];
+        if (!isNull _main && { _main isNotEqualTo _doneMain } && { !isNil "PROG_cat" }) then {
+            {
+                _main addAction [format ["<t color='#7fd3ff'>Haul by helicopter: %1 crate</t>", _x select 1],
+                    { params ["", "", "", "_cat"]; [_cat, [_cat] call camp_fnc_earnedIn, player] remoteExec ["camp_fnc_helo", 2] },
+                    _x select 0, 1.0, false, true, "", "'supply_helo' in (camp_state getOrDefault ['flags', []])", 5];
+            } forEach (PROG_cat get "categories");
+            _doneMain = _main;
+        };
+        sleep 5;
+    };
 };
 
 if (isServer && { isNil "camp_ewStarted" }) then { camp_ewStarted = true; [] spawn camp_fnc_ewLoop };

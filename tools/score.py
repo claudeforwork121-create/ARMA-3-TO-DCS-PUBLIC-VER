@@ -126,7 +126,11 @@ def parse(lines: List[str]) -> List[Ev]:
     for ln in lines:
         m = LINE.search(ln.strip().rstrip('"'))
         if m:
-            evs.append(Ev(m.group(1), float(m.group(2)), m.group(3), parse_kv(m.group(4))))
+            try:
+                t = float(m.group(2))
+            except ValueError:
+                continue   # a line cut off or garbled (Arma crashed mid-write): skip it, keep the rest
+            evs.append(Ev(m.group(1), t, m.group(3), parse_kv(m.group(4))))
     starts = [e for e in evs if e.src == "SCN" and e.kind == "START"]
     # keep the last scenario in the file
     if starts:

@@ -19,7 +19,12 @@ local AB = { seq = 0, next_jet = 0, next_hello = 0 }
 
 local prevStart, prevAfter, prevStop = LuaExportStart, LuaExportAfterNextFrame, LuaExportStop
 
-local function f(v, n) return string.format("%." .. (n or 6) .. "f", v or 0) end
+-- nan or inf would print as "nan"/"-nan(ind)"/"inf", which isn't JSON: the bridge would drop the whole update
+local function f(v, n)
+  v = tonumber(v) or 0
+  if v ~= v or v == math.huge or v == -math.huge then v = 0 end
+  return string.format("%." .. (n or 6) .. "f", v)
+end
 
 local function send(s)
   if AB.udp then AB.udp:sendto(s, HOST, PORT) end

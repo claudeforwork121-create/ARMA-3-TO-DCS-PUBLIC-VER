@@ -309,13 +309,14 @@ SCN_fnc_spawnAD = {
 };
 
 SCN_fnc_spawnPatrol = {
-    params ["_P"];
-    private _c = [_P get "x", _P get "y", 0];
-    private _p = [_c, _P get "r"] call SCN_fnc_safe;
-    private _grp = [_p, east, (_P get "roles") apply { [_x] call SCN_fnc_cls }] call BIS_fnc_spawnGroup;
-    { [_x, _P get "id", "patrol"] call SCN_fnc_track } forEach units _grp;
-    [_grp, _c, _P get "r", 6, "MOVE", "SAFE", "YELLOW", "LIMITED"] call CBA_fnc_taskPatrol;
-    ["SPAWN", [["id", _P get "id"], ["kind", "patrol"]] + ([_p] call SCN_fnc_posKV)] call SCN_fnc_log;
+    // SQF variable names ignore case: the position must not be called _p, or it overwrites _P
+    params ["_patrol"];
+    private _c = [_patrol get "x", _patrol get "y", 0];
+    private _pos = [_c, _patrol get "r"] call SCN_fnc_safe;
+    private _grp = [_pos, east, (_patrol get "roles") apply { [_x] call SCN_fnc_cls }] call BIS_fnc_spawnGroup;
+    { [_x, _patrol get "id", "patrol"] call SCN_fnc_track } forEach units _grp;
+    [_grp, _c, _patrol get "r", 6, "MOVE", "SAFE", "YELLOW", "LIMITED"] call CBA_fnc_taskPatrol;
+    ["SPAWN", [["id", _patrol get "id"], ["kind", "patrol"]] + ([_pos] call SCN_fnc_posKV)] call SCN_fnc_log;
     _grp
 };
 

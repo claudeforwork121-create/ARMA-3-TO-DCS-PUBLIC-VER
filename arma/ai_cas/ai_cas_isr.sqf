@@ -36,11 +36,20 @@ if (isNil "isr_cfg") then {
 
 isr_uav = objNull; isr_point = []; isr_laser = objNull; isr_sparkle = false; isr_snake = false;
 
+// a JSON string literal: quotes and backslashes escaped, control characters made spaces
+isr_fnc_jsonStr = {
+    params ["_s"];
+    private _o = [34];
+    { if (_x == 34 || { _x == 92 }) then { _o pushBack 92; _o pushBack _x } else { _o pushBack ([_x, 32] select (_x < 32)) } } forEach toArray _s;
+    _o pushBack 34;
+    toString _o
+};
+
 isr_fnc_send = {
     params ["_ev", ["_kv", []]];
     private _data = (_kv apply {
         private _v = _x select 1;
-        format ['"%1":%2', _x select 0, if (_v isEqualType "") then { format ['"%1"', _v] } else { if (_v isEqualType true) then { ["false", "true"] select _v } else { str _v } }]
+        format ['%1:%2', [_x select 0] call isr_fnc_jsonStr, if (_v isEqualType "") then { [_v] call isr_fnc_jsonStr } else { if (_v isEqualType true) then { ["false", "true"] select _v } else { str _v } }]
     }) joinString ",";
     "bridge" callExtension ["cas_send", [format ['{"t":"isr_event","ev":"%1","data":{%2}}', _ev, _data]]];
     diag_log text format ["[ISR]|%1|%2|%3", time toFixed 2, _ev, (_kv apply { format ["%1=%2", _x select 0, _x select 1] }) joinString ";"];

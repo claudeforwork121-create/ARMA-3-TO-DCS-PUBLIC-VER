@@ -62,7 +62,56 @@ impl DcsMsg {
         }
     }
     pub fn parse(bytes: &[u8]) -> Result<Self, String> {
-        serde_json::from_slice(bytes).map_err(|e| e.to_string())
+        let m: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        m.check()?;
+        Ok(m)
+    }
+
+    /// Which DCS script sent it. Export.lua (jet, hello) and the mission script (weapons,
+    /// gun, jetdead) are separate Lua states with their own seq counters, so each needs its
+    /// own [`SeqTracker`].
+    pub fn stream(&self) -> usize {
+        match self {
+            DcsMsg::Hello { .. } | DcsMsg::Jet { .. } => 0,
+            _ => 1,
+        }
+    }
+
+    /// Reject values no real DCS state produces (they would turn into garbage SQF numbers).
+    fn check(&self) -> Result<(), String> {
+        let ll = |lat: f64, lon: f64| -> Result<(), String> {
+            if (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon) {
+                Ok(())
+            } else {
+                Err(format!("position out of range ({lat}, {lon})"))
+            }
+        };
+        let fin = |vals: &[f64]| -> Result<(), String> {
+            if vals.iter().all(|v| v.is_finite() && v.abs() < 1e7) {
+                Ok(())
+            } else {
+                Err("number out of range".into())
+            }
+        };
+        match self {
+            DcsMsg::Jet { ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, .. } => {
+                ll(*lat, *lon)?;
+                fin(&[*ts, *agl, *hdg, *pitch, *bank, vel[0], vel[1], vel[2], *gear, *flaps])
+            }
+            DcsMsg::Wshot { ts, lat, lon, agl, .. } => {
+                ll(*lat, *lon)?;
+                fin(&[*ts, *agl])
+            }
+            DcsMsg::Wpos { ts, lat, lon, agl, vel, .. } => {
+                ll(*lat, *lon)?;
+                fin(&[*ts, *agl, vel[0], vel[1], vel[2]])
+            }
+            DcsMsg::Wimp { ts, lat, lon, .. } => {
+                ll(*lat, *lon)?;
+                fin(&[*ts])
+            }
+            DcsMsg::Hello { ts, .. } | DcsMsg::Gun { ts, .. } | DcsMsg::Jetdead { ts, .. } => fin(&[*ts]),
+        }
     }
 }
 
@@ -154,17 +203,22 @@ pub fn arma_to_wire(json: &str, tf: &Transform, seq: u64, ts: f64) -> Result<Str
         let x = o.remove("x").and_then(|v| v.as_f64()).ok_or("missing x")?;
         let y = o.remove("y").and_then(|v| v.as_f64()).ok_or("missing y")?;
         let (lat, lon) = tf.arma_to_dcs(x, y);
+        if !(lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)) {
+            return Err(format!("position off the map (x {x}, y {y})"));
+        }
         o.insert("lat".into(), Value::from((lat * 1e7).round() / 1e7));
         o.insert("lon".into(), Value::from((lon * 1e7).round() / 1e7));
     }
     if t == "laser" {
-        let code = o.get("code").and_then(Value::as_u64).ok_or("laser needs code")?;
-        let s = code.to_string();
-        let b = s.as_bytes();
-        let ok = s.len() == 4 && b[0] == b'1' && (b'5'..=b'7').contains(&b[1]) && (b'1'..=b'8').contains(&b[2]) && (b'1'..=b'8').contains(&b[3]);
-        if !ok {
-            return Err(format!("invalid laser code {code}"));
-        }
+        // Any whole number goes through. Whether DCS can use it is decided on the DCS side
+        // (bridge_ms.lua: 1111-1788, no 0 or 9), which falls back to 1688 and tells the pilot.
+        // Rejecting it here would drop the laser silently instead. SQF numbers are floats,
+        // so 1688.0 counts as whole.
+        let code = o
+            .get("code")
+            .and_then(|v| v.as_u64().or_else(|| v.as_f64().filter(|f| f.fract() == 0.0 && (0.0..1e6).contains(f)).map(|f| f as u64)))
+            .ok_or("laser needs a whole-number code")?;
+        o.insert("code".into(), Value::from(code));
     }
     if t == "strobe" {
         // flash (default) or steady; anything else is a sender bug, not a silent default
@@ -212,6 +266,21 @@ mod tests {
         }
         assert!(DcsMsg::parse(br#"{"t":"nope","seq":1}"#).is_err());
         assert!(DcsMsg::parse(br#"{"t":"jet","seq":1}"#).is_err());
+        // impossible values are refused instead of becoming garbage SQF numbers
+        assert!(DcsMsg::parse(br#"{"t":"jet","seq":1,"ts":1,"lat":91,"lon":44,"agl":1,"hdg":0,"pitch":0,"bank":0}"#).is_err());
+        assert!(DcsMsg::parse(br#"{"t":"jet","seq":1,"ts":1,"lat":1e300,"lon":44,"agl":1,"hdg":0,"pitch":0,"bank":0}"#).is_err());
+        assert!(DcsMsg::parse(br#"{"t":"wimp","seq":1,"ts":1,"id":1,"type":"x","lat":41.9,"lon":200}"#).is_err());
+        assert!(DcsMsg::parse(br#"{"t":"wpos","seq":1,"ts":1,"id":1,"lat":41.9,"lon":44.1,"agl":1e300}"#).is_err());
+    }
+
+    #[test]
+    fn streams() {
+        let jet = DcsMsg::parse(br#"{"t":"jet","seq":1,"ts":1,"lat":41.9,"lon":44.1,"agl":1,"hdg":0,"pitch":0,"bank":0}"#).unwrap();
+        let hello = DcsMsg::parse(br#"{"t":"hello","seq":1,"ts":0}"#).unwrap();
+        let wimp = DcsMsg::parse(br#"{"t":"wimp","seq":1,"ts":1,"id":1,"type":"x","lat":41.9,"lon":44.1}"#).unwrap();
+        let gun = DcsMsg::parse(br#"{"t":"gun","seq":1,"ts":1,"on":true}"#).unwrap();
+        assert_eq!((jet.stream(), hello.stream()), (0, 0));
+        assert_eq!((wimp.stream(), gun.stream()), (1, 1));
     }
 
     #[test]
@@ -255,8 +324,17 @@ mod tests {
         let v: Value = serde_json::from_str(&out).unwrap();
         assert!((v["lat"].as_f64().unwrap() - 41.984185).abs() < 1e-4);
         assert!(v.get("x").is_none() && v["seq"] == 5 && v["code"] == 1688);
-        assert!(arma_to_wire(r#"{"t":"laser","id":"a","x":1,"y":1,"code":1999}"#, &t, 1, 0.0).is_err());
-        assert!(arma_to_wire(r#"{"t":"laser","id":"a","x":1,"y":1,"code":1589}"#, &t, 1, 0.0).is_err());
+        // every whole-number code reaches DCS, which decides (and falls back to 1688 with a warning)
+        for c in ["1111", "1488", "1999", "1589", "1688.0"] {
+            let w = arma_to_wire(&format!(r#"{{"t":"laser","id":"a","x":1,"y":1,"code":{c}}}"#), &t, 1, 0.0).unwrap();
+            let v: Value = serde_json::from_str(&w).unwrap();
+            assert_eq!(v["code"].as_u64().unwrap().to_string(), c.trim_end_matches(".0"), "{w}");
+        }
+        assert!(arma_to_wire(r#"{"t":"laser","id":"a","x":1,"y":1,"code":"1688"}"#, &t, 1, 0.0).is_err());
+        assert!(arma_to_wire(r#"{"t":"laser","id":"a","x":1,"y":1,"code":1688.5}"#, &t, 1, 0.0).is_err());
+        assert!(arma_to_wire(r#"{"t":"laser","id":"a","x":1,"y":1}"#, &t, 1, 0.0).is_err());
+        // positions that fall off the earth are refused, not sent as "lat":null
+        assert!(arma_to_wire(r#"{"t":"smoke","x":1e12,"y":1e12,"color":"red"}"#, &t, 1, 0.0).is_err());
         assert!(arma_to_wire(r#"{"t":"bogus"}"#, &t, 1, 0.0).is_err());
         // IR strobe: position converted like the other spots; mode checked; off needs no position
         let st = arma_to_wire(r#"{"t":"strobe","id":"SABER 11","x":8000,"y":8000,"mode":"flash"}"#, &t, 2, 1.0).unwrap();

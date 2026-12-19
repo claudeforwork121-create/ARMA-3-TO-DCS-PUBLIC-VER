@@ -45,7 +45,11 @@ def normalize(text):
     so "6.2, 2100 feet" stays two numbers. "decimal"/"point" between digits makes a decimal.
     """
     t = text.lower()
-    t = t.replace("nine-line", "nineline").replace("9-line", "nineline").replace("9 line", "nineline")
+    # "nine-line", "9-line", "9 line", "nine line", "nine lines" (Whisper writes all of these).
+    # The spaced form only before "follows" or a pause, and never right after a digit or a
+    # decimal point, so "six point nine line four" stays a distance and a line number.
+    t = re.sub(r"(?<![\d.])\b(?:nine|9)-lines?\b", "nineline", t)
+    t = re.sub(r"(?<![\d.])(?<!point )\b(?:nine|9)\s*lines?\b(?=\s*(?:follows?\b|[,.;:!?]|$))", "nineline", t)
     t = t.replace("x-ray", "xray")
     # protect decimals written by Whisper ("6.2") from the full-stop boundary
     t = re.sub(r"(\d)\.(\d)", r"\1 decimal \2", t)

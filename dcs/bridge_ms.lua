@@ -67,7 +67,7 @@ local function enc(v)
   if t == "number" then
     if v ~= v or v == math.huge or v == -math.huge then return "0" end
     if math.floor(v) == v and math.abs(v) < 1e15 then return string.format("%d", v) end
-    return string.format("%.7g", v)
+    return string.format("%.10g", v)   -- 10 significant digits: lat/lon to about 1 cm (7 gave about 1 m)
   elseif t == "string" then return '"' .. esc(v) .. '"'
   elseif t == "boolean" then return v and "true" or "false"
   elseif t == "table" then

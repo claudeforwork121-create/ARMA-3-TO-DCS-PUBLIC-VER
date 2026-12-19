@@ -40,6 +40,19 @@ class TestNormalize(unittest.TestCase):
     def test_hundreds(self):
         self.assertIn("800", nl.normalize("eight hundred"))
 
+    def test_nineline_header_spellings(self):
+        # Whisper writes the header many ways; all must be recognised
+        for s in ("nine line follows", "Nine-Line follows.", "9 line follows", "9-line follows",
+                  "nineline follows", "9 lines follow", "nine line, IP alpha"):
+            self.assertIn("nineline", nl.normalize(s), s)
+        # ...but a distance ending in 9 followed by a line number is not a header
+        for s in ("6.9 line 4", "six point nine line four", "line nine"):
+            self.assertNotIn("nineline", nl.normalize(s), s)
+        p = brain.Pilot(mistake_level=0, seed=1, clock=Clock())
+        p.start()
+        p.hear(NINE.replace("nine-line follows", "nine line follows"))
+        self.assertEqual(p.state, "AWAIT_CORRECT")
+
     def test_nato_letters(self):
         self.assertIn("L M", nl.normalize("lima mike"))
 
