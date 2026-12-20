@@ -30,6 +30,7 @@ aicas_fnc_viewClose = {
     };
     { ctrlDelete _x } forEach aicas_view_ctrls;
     aicas_view_ctrls = [];
+    if (!isNil "aicas_view_sym" && { !isNil "aicas_fnc_symDelete" }) then { [aicas_view_sym] call aicas_fnc_symDelete; aicas_view_sym = nil };
     if (!isNil "aicas_view_eh") then { removeMissionEventHandler ["EachFrame", aicas_view_eh]; aicas_view_eh = nil };
 };
 
@@ -52,25 +53,14 @@ aicas_fnc_viewOpen = {
     _pic ctrlSetText "#(argb,512,512,1)r2t(aicas_pod,1.0)";
     _pic ctrlCommit 0;
 
-    // crosshairs: two thin bars with a gap
-    private _bars = [];
-    {
-        _x params ["_bx", "_by", "_bw", "_bh"];
-        private _b = _d ctrlCreate ["RscText", -1];
-        _b ctrlSetPosition [_bx, _by, _bw, _bh];
-        _b ctrlSetBackgroundColor [1, 1, 1, 0.9];
-        _b ctrlCommit 0;
-        _bars pushBack _b;
-    } forEach [
-        [_px + _pw * 0.30, _py + _ph * 0.5, _pw * 0.15, 0.002], [_px + _pw * 0.55, _py + _ph * 0.5, _pw * 0.15, 0.002],
-        [_px + _pw * 0.5, _py + _ph * 0.28, 0.0015, _ph * 0.17], [_px + _pw * 0.5, _py + _ph * 0.55, 0.0015, _ph * 0.17]
-    ];
+    // targeting-pod symbology (ai_cas_rover.sqf), same as on cTab
+    aicas_view_sym = if (isNil "aicas_fnc_symCreate") then { createHashMap } else { [_d, [_px, _py, _pw, _ph]] call aicas_fnc_symCreate };
 
     private _txt = _d ctrlCreate ["RscStructuredText", -1];
     _txt ctrlSetPosition [_px, _py + _ph, _pw, 0.055 * safeZoneH];
     _txt ctrlCommit 0;
 
-    aicas_view_ctrls = [_bg, _pic, _txt] + _bars;
+    aicas_view_ctrls = [_bg, _pic, _txt];
     aicas_view_txt = _txt;
 
     aicas_view_cam = "camera" camCreate [0, 0, 1000];
@@ -96,6 +86,9 @@ aicas_fnc_viewOpen = {
         aicas_view_cam camCommit 0;
         private _mode = if (!isNil "aicas_pipMode" && { aicas_view_src == 1 }) then { aicas_pipMode } else { 2 };
         if (_mode != aicas_view_mode) then { "aicas_pod" setPiPEffect [_mode]; aicas_view_mode = _mode };
+        if (!isNil "aicas_fnc_symUpdate" && { count aicas_view_sym > 0 }) then {
+            [aicas_view_sym, aicas_view_src, _from, _pt, (if (aicas_view_src == 1 && { !isNil "aicas_fov" }) then { aicas_fov } else { 0.12 }), _mode, _src] call aicas_fnc_symUpdate;
+        };
         private _me = getPosASL player;
         aicas_view_txt ctrlSetStructuredText parseText format [
             "<t size='0.85' font='EtelkaMonospacePro'>%1  %2  crosshairs %3  |  from you %4 m, %5&#176;  |  slant %6 km</t>",

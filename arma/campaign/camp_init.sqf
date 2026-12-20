@@ -41,7 +41,7 @@ if (isNil "camp_cfg") then {
             ["op1",  "Establish the FOB",               0,   ["isr:0", "cas:none"]],
             ["op2",  "Cut the coastal road",            5,   ["veh:kw:m1151 m2|kw:hmmwv m2|kw:technical|B_G_Offroad_01_armed_F", "veh:kw:m1151|kw:hmmwv|B_MRAP_01_F"]],
             ["op3",  "Seize the radio relay",          10,   ["cas:gun", "item:kw:prc-117|kw:prc117"]],
-            ["op4",  "Raid the supply depot",          15,   ["tier:primary", "tier:optic"]],
+            ["op4",  "Raid the supply depot",          15,   ["tier:primary", "tier:optic", "gear:LH_PoleCam"]],
             ["op5",  "Free the partisans",             20,   ["flag:partisans"]],
             ["op6",  "Hold the river crossing",        25,   ["isr:1", "flag:forward_supply"]],
             ["op7",  "Take the small airfield",        30,   ["veh:kw:ah-6|kw:mh-6|kw:little bird|B_Heli_Light_01_F", "special:aviator"]],
@@ -50,7 +50,7 @@ if (isNil "camp_cfg") then {
             ["op10", "Armored push",                   55,   ["veh:kw:stryker|kw:m1126|B_APC_Wheeled_01_cannon_F", "tier:launcher"]],
             ["op11", "Take the main airbase",          65,   ["isr:2", "veh:kw:mh-60|kw:uh-60|B_Heli_Transport_01_F", "flag:supply_helo"]],
             ["op12", "Break the air defense belt",     75,   ["cas:gun,lgb,bomb"]],
-            ["op13", "Build the MQ-9",                 80,   ["isr:3"]],
+            ["op13", "Build the MQ-9",                 80,   ["isr:3", "gear:LH_ThermalCam"]],
             ["op14", "Decapitation",                   90,   ["tier:all"]],
             ["op15", "Final assault on the Russian command", 100, ["flag:win"]]
         ]]
@@ -188,12 +188,15 @@ camp_fnc_completeOp = {
         false
     };
     (camp_state get "ops") pushBack _id;
+    if (!isNil "camp_fnc_earnSave") then { call camp_fnc_earnSave };
+    if (!isNil "camp_fnc_storeWounds") then { { [_x] call camp_fnc_storeWounds } forEach allPlayers };
     {
         private _u = _x;
         switch (true) do {
             case (_u select [0, 4] == "cas:"): { camp_state set ["cas", _u select [4]] };
             case (_u select [0, 4] == "isr:"): { camp_state set ["isr", (parseNumber (_u select [4])) max (camp_state get "isr")] };
             case (_u select [0, 5] == "flag:"): { (camp_state get "flags") pushBackUnique (_u select [5]) };
+            case (_u select [0, 5] == "gear:"): { (camp_state get "fob_items") pushBackUnique (_u select [5]) };   // straight into the FOB pool
             case (_u select [0, 5] == "tier:"): {
                 // tier jumps go through Bivouac on each player's own profile
                 [_u select [5]] remoteExec ["camp_fnc_tierJumpLocal", allPlayers - entities "HeadlessClient_F"];
@@ -409,6 +412,11 @@ camp_fnc_clientSetup = {
 
 camp_fnc_lostKit = {
     params ["_lost"];
+    // Easy loses only part of it (camp_rules.sqf)
+    if (!isNil "camp_fnc_kitLossShare") then {
+        private _share = call camp_fnc_kitLossShare;
+        if (_share < 1) then { _lost = (_lost call BIS_fnc_arrayShuffle) select [0, ceil (count _lost * _share)] };
+    };
     camp_state set ["fob_items", (camp_state get "fob_items") - _lost];
     call camp_fnc_save;
     remoteExec ["camp_fnc_setupFobBox", 0];
@@ -422,6 +430,11 @@ call compile preprocessFileLineNumbers (LH_root + "campaign\camp_flags.sqf");
 if (isServer) then {
     camp_state = call camp_fnc_load;
     publicVariable "camp_state";
+}; 
+// rules, board, evidence, civilians, enemy AI, door gear, HUD (design notes 19 Dec 2026)
+{ call compile preprocessFileLineNumbers (LH_root + "campaign\" + _x) } forEach
+    ["camp_rules.sqf", "camp_board.sqf", "camp_evidence.sqf", "camp_civ.sqf", "camp_ai.sqf", "camp_doorgear.sqf", "camp_hud.sqf"];
+if (isServer) then {
     call camp_fnc_applyUnlocks;
     // FOB vehicles come back at the FOB
     private _fob = call camp_fnc_fob;

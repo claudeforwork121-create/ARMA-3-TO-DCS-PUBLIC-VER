@@ -47,7 +47,7 @@ if (fileExists "campaign\camp_init.sqf" || { fileExists "ai_cas\ai_cas_init.sqf"
             ["ace_medical_statemachine_fatalInjuriesPlayer", 1], ["ace_medical_statemachine_fatalInjuriesAI", 0],
             ["ace_medical_statemachine_cardiacArrestTime", 300], ["ace_medical_bleedingCoefficient", 0.75],
             ["ace_medical_spontaneousWakeUpChance", 0.15], ["ace_medical_limping", 1], ["ace_medical_fractures", 1],
-            ["ace_medical_treatment_advancedBandages", 1], ["ace_medical_treatment_woundReopenChance", 0.5]
+            ["ace_medical_treatment_advancedBandages", 2], ["ace_medical_treatment_woundReopenChance", 0.5]
         ];
     };
     if (hasInterface) then { waitUntil { !isNull player } };
@@ -55,6 +55,7 @@ if (fileExists "campaign\camp_init.sqf" || { fileExists "ai_cas\ai_cas_init.sqf"
     sleep 1;
     [] execVM (LH_root + "ai_cas\ai_cas_init.sqf");
     [] execVM (LH_root + "ai_cas\ai_cas_isr.sqf");
+    call compile preprocessFileLineNumbers (LH_root + "ai_cas\ai_cas_rover.sqf");   // pod / drone symbology, cTab feeds
     [] execVM (LH_root + "ai_cas\ai_cas_view.sqf");
     if (missionNamespace getVariable ["LH_setting_dcs", false]) then { [] execVM (LH_root + "bridge\bridge_init.sqf") };
     sleep 1;

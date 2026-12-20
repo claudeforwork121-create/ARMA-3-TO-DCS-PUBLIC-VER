@@ -1,6 +1,6 @@
 # Arma 3 mod list: full realism
 
-Checked on the Steam Workshop 15–16 Dec 2026: 55 mods, all live. About **116 GB** plus a few small dependencies whose sizes weren't fetched. **No paid DLC needed.**
+Checked on the Steam Workshop 15–16 Dec 2026, additions checked 19 Dec 2026 (Steam's Workshop API: live, public, not banned): 60 mods. About **117 GB** plus a few small dependencies whose sizes weren't fetched. **No paid DLC needed.**
 
 ## Two presets (in `docs/`)
 
@@ -54,6 +54,11 @@ Import each one in the Arma 3 Launcher (Mods > Preset > Import), or drag the fil
 | [RKSL Studios - MQ9A Reaper RPAS](https://steamcommunity.com/sharedfiles/filedetails/?id=3623239852) | 3623239852 | 0.07 GB | MQ-9 for the Bivouac ISR call-in |
 | [RKSL Studios Common Library](https://steamcommunity.com/sharedfiles/filedetails/?id=2333743487) | 2333743487 | ? | Needed by the RKSL MQ-9 |
 | [RKSL Studios - Combined Vehicle Weapons Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=3612124287) | 3612124287 | ? | Needed by the RKSL MQ-9 |
+| [USP Gear Fix](https://steamcommunity.com/sharedfiles/filedetails/?id=2026102601) | 2026102601 | <0.01 GB | ACE ballistic and hearing protection for USP plates and helmets (without it USP armour barely stops anything under ACE) |
+| [Breach - Rewrite](https://steamcommunity.com/sharedfiles/filedetails/?id=3283645995) | 3283645995 | 0.05 GB | Door locking (civilian / military / reinforced), seven breaching charges, shock tube, shotgun-slug and firearm breaching, flashbangs, lock picking (updated Dec 2026) |
+| [Speshal Core](https://steamcommunity.com/sharedfiles/filedetails/?id=3283642267) | 3283642267 | 0.06 GB | Needed by Breach - Rewrite |
+| [POOK SAM PACK](https://steamcommunity.com/sharedfiles/filedetails/?id=1154375007) | 1154375007 | 1.09 GB | Russian and NATO SAM sites (incl. Pantsir-S1 and S-300/S-400 types) for the long-range layer RHS lacks. Last updated May 2022: test it first, drop it if it throws errors |
+| [POOK Camonets](https://steamcommunity.com/sharedfiles/filedetails/?id=943981276) | 943981276 | 0.08 GB | Needed by POOK SAM PACK |
 | [ACE3 Arsenal Extended - Core](https://steamcommunity.com/sharedfiles/filedetails/?id=2522638637) | 2522638637 | 0.02 GB | Groups variants so a huge arsenal stays usable |
 | [ACE3 Arsenal Extended - RHS All-in-One](https://steamcommunity.com/sharedfiles/filedetails/?id=2944314446) | 2944314446 | <0.01 GB |  |
 | [ACE3 Arsenal Extended - Vanilla (and ACE)](https://steamcommunity.com/sharedfiles/filedetails/?id=2939048233) | 2939048233 | <0.01 GB |  |
@@ -75,6 +80,14 @@ Import each one in the Arma 3 Launcher (Mods > Preset > Import), or drag the fil
 | [Blastcore Murr Edition](https://steamcommunity.com/sharedfiles/filedetails/?id=2257686620) | 2257686620 | 0.13 GB | Explosions, smoke, tracers |
 | [Drewski Replay Mod](https://steamcommunity.com/sharedfiles/filedetails/?id=3850818884) | 3850818884 | ? | Replay viewer for after-action reviews (only needed to **watch** replays; the recorder lives in the mission). Toolkit and docs: [github.com/businessdrewski-hash/Drewski-Replay-Mod](https://github.com/businessdrewski-hash/Drewski-Replay-Mod) |
 
+## Optional
+
+| Mod | Workshop | Size | Why |
+|---|---|---|---|
+| [tbd_mortars](https://steamcommunity.com/sharedfiles/filedetails/?id=3058335345) | 3058335345 | 0.33 GB | Realistic mortar rounds for the RHS M252 and 2B14: shells in boxes, caps off, load by hand (updated Nov 2026). Its author says not to use it with ACE's own ammo handling for mortars, so turn that off if you add it |
+
+Mortars without it: the RHS **M252 (81 mm)** and **2B14 Podnos (82 mm)** are in RHS already, and ACE gives charges, range tables and wind. Call for fire is by spotting, grid and adjustment.
+
 ## Local mods (not on the Workshop)
 
 | Mod | Where | Size | Why |
@@ -92,6 +105,9 @@ Import each one in the Arma 3 Launcher (Mods > Preset > Import), or drag the fil
 | L3-GPNVG18, Jason's GPNVG-18 | USP already has GPNVG-18s |
 | KtweaK's NVG | Overlaps BettIR and White_Phosphor |
 | Ratnik mods | RHS AFRF and 3CB already have modern Russian kit |
+| Breaching Charge (Ampersand, 1314910827) | Live, but Breach - Rewrite does the same and much more; don't load both |
+| Expanded Anti Air (3399739919) | Vanilla CSAT/NATO air defense, doesn't fit an RHS Russian OPFOR |
+| "True Breaching" | Not found on the Workshop; Breach - Rewrite is the mod with door locking and every breach type |
 
 ## Notes
 
