@@ -23,6 +23,7 @@ Say letters in the military alphabet (Alpha, Bravo, ... "Lima Mike"); numbers di
 - 9-line: "Hog 11, Anvil, nine-line follows. IP Alpha, heading two seven zero, six point two, two thousand one hundred feet, two trucks, grid three eight Tango Lima Mike one two three four five six, laser one six eight eight, friendlies south eight hundred, egress north." Line 6 can also be "TRP three" / "TRP Charlie" or "talk-on". Line 7: "laser [code]", "smoke", "IR", "no mark". You can number the lines ("line one IP Alpha, line two ...") or send it in pieces.
 - Restrictions: "final attack heading two four zero to three zero zero", "danger close".
 - After his readback: "readback correct" / "good readback", or fix it: "line six, correction, grid ...". "Say again" makes him repeat it.
+- If a lased run-in heading has him flying toward your position, he says so in the readback and asks for a heading off to the side. Restate line 2 with the new heading, or say "readback correct" to accept it as is.
 
 **The run**
 - "Continue", "laser on", "cleared hot", "continue dry".

@@ -41,6 +41,8 @@ Positions cross between the games through `config/transform.json`, fitted from l
 
 ## Getting started
 
+New here? Read the [new player guide](docs/new-player-guide.md) first.
+
 1. **Mods:** Arma 3 Launcher → Mods → Preset → Import `docs/Arma Preset - Shared.html` and `docs/Arma Preset - Client Only.html`.
 2. **Install:** double-click `install/Install Long Haul.bat` ([install/README.md](install/README.md)).
 3. **First night:** follow [docs/first-boot.md](docs/first-boot.md). It starts with the self-test.
