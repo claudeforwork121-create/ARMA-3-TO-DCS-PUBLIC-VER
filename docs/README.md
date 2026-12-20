@@ -1,5 +1,7 @@
 # Documentation
 
+- [New player guide](new-player-guide.md): install and first game, no coding needed
+
 ## Start here
 
 | | |

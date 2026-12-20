@@ -55,6 +55,26 @@ def in_fah(hdg, fah):
     return hdg >= lo or hdg <= hi
 
 
+DIR_BEARING = {"N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315}
+LASER_GEOMETRY_DEG = 45   # game house rule: run-in within this of the target->friendlies line is flagged
+
+
+def hdg_diff(a, b):
+    return abs((a - b + 180) % 360 - 180)
+
+
+def laser_geometry_fix(task):
+    """If a laser-marked run heads over the target toward the friendly lasing team, return a
+    safer run-in heading (90 deg off that line, nearest the requested one); else None."""
+    if task.get("mark", {}).get("type") != "laser" or "hdg" not in task:
+        return None
+    b = DIR_BEARING.get(str(task.get("friendlies", {}).get("dir", "")).upper())
+    if b is None or hdg_diff(task["hdg"], b) > LASER_GEOMETRY_DEG:
+        return None
+    a, c = (b + 90) % 360, (b - 90) % 360
+    return a if hdg_diff(task["hdg"], a) <= hdg_diff(task["hdg"], c) else c
+
+
 def say_digits(d):
     h = len(d) // 2
     return d[:h] + " " + d[h:]
@@ -198,8 +218,17 @@ class Pilot:
         if r.get("danger_close"):
             parts.append("danger close")
         self.state = "AWAIT_CORRECT"
-        return [("say", f"{self.cs}, " + ", ".join(parts) + "."),
-                self._log("readback", mistake=self.mistake["type"] if self.mistake else None)]
+        say = f"{self.cs}, " + ", ".join(parts) + "."
+        acts = []
+        fix = laser_geometry_fix(self.flown)
+        if fix is not None:
+            say += (f" Be advised, heading {self.flown['hdg']:03d} has me running at your laser team."
+                    f" Request run-in heading {fix:03d}.")
+            if self.coaching:
+                say += " Keep my run off the line between you and the target."
+            acts.append(self._log("laser_geometry", hdg=self.flown["hdg"], suggest=fix))
+        return [("say", say),
+                self._log("readback", mistake=self.mistake["type"] if self.mistake else None)] + acts
 
     def _send_task(self):
         pre = []
