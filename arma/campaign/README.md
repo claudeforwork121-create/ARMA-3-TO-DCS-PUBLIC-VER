@@ -70,7 +70,7 @@ Design: [docs/design/campaign-notes-2026-12-19.md](../../docs/design/campaign-no
 - **Door gear**: face a closed door with a mirror or pole camera in your inventory, *Check the room*.
 - **OPFOR / Zeus**: patrol reports, police dispatches, camera trips arrive as hints; Ctrl+Shift+C shows the last camera that tripped.
 - **Checked against source (19 Dec)**: ACE `ace_medical_fnc_serializeState` / `deserializeState` / `fullHeal`, `ace_captives_fnc_setSurrendered`; Antistasi `A3A_fnc_saveLoop`, `autoSaveInterval`, the `A3A_event_serverGameSave` CBA event, `A3A_fnc_createUnit` with `loadouts_occ_police_*`, `vehiclesPolice`; cTab 1erGTD's helmet-cam list (`ItemcTabHCam`, `cTabHcams`) and UAV list (`allUnitsUav`).
-- **Needs the game** (first-night job `11_campaign_systems`): the camera model class, the dog bark animation, the night aperture values, the mirror view position at real doors, AI grenade throws.
+- **Needs the game** (first-night job `11_campaign_systems`): the camera model class, the dog bark animation, the night aperture values, the mirror view position at real doors, AI grenade throws, and whether Breach - Rewrite's charges go through ACE's detonate event (if not, blown doors from its charges leave no evidence yet).
 
 ## Checked against Antistasi Ultimate's source (17 Dec 2026)
 

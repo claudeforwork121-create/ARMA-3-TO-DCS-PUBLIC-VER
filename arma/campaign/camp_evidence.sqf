@@ -203,6 +203,7 @@ camp_fnc_watchCharge = {
     waitUntil { sleep 0.5; isNull _charge || { !alive _charge } };
     // went off (or picked up: then it's gone without a bang, and no building is damaged)
     if ((nearestObjects [_p, ["House"], 6]) isNotEqualTo []) then { [_p, "door", ""] remoteExec ["camp_fnc_addEvidence", 2] };
+    [_p, 1500, 1, "an explosion"] remoteExec ["camp_fnc_shotNoise", 2];
 };
 
 if (isServer) then {
@@ -214,5 +215,17 @@ if (isServer) then {
     }];
     [] spawn camp_fnc_evLoop;
     [] spawn camp_fnc_tracksLoop;
+    // charges set off through ACE (its explosives, and breaching mods built on it) never fire "Put":
+    // ACE's detonate event (checked in ACE3 source, addons/explosives) covers them
+    if (!isNil "CBA_fnc_addEventHandler") then {
+        ["ace_explosives_detonate", {
+            params ["_unit", "_explosive"];
+            if (!isNull _explosive && { isPlayer _unit || { side group _unit == (call camp_fnc_side) } }) then {
+                private _p = getPosATL _explosive;
+                if ((nearestObjects [_p, ["House"], 6]) isNotEqualTo []) then { [_p, "door", ""] call camp_fnc_addEvidence };
+                if (!isNil "camp_fnc_shotNoise") then { [_p, 1500, 1, "an explosion"] call camp_fnc_shotNoise };
+            };
+        }] call CBA_fnc_addEventHandler;
+    };
 };
 if (hasInterface) then { [] spawn { waitUntil { !isNull player }; call camp_fnc_evClient } };
