@@ -66,3 +66,7 @@ Layout, builds and conventions: [docs/development.md](docs/development.md).
 ## Training material
 
 `training/` holds the public part of the CAS / JTAC / CQB training set, built from public, approved-for-release sources ([training/README.md](training/README.md)).
+
+## License
+
+Free and open source under the [GNU General Public License v3.0](LICENSE). Anyone can use, study, change and share it. If you share a changed version, it has to stay open under the same license, so this stays available to everyone.
