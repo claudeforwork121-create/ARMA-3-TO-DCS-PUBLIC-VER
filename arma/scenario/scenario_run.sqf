@@ -76,7 +76,8 @@ SCN_fnc_track = {
             ["cat", _u getVariable ["scn_cat", "?"]],
             ["class", typeOf _u],
             ["x", (_p select 0) toFixed 1], ["y", (_p select 1) toFixed 1],
-            ["by", typeOf _src],
+            ["by", typeOf _killer],     // the vehicle (a bridge weapon's parent is the jet)
+            ["inst", typeOf _src],      // who pulled the trigger (the jet's pilot for bridge weapons)
             ["by_player", isPlayer _src]
         ]] call SCN_fnc_log;
     }];

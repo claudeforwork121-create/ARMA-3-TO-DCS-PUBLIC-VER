@@ -522,7 +522,18 @@ class Pilot:
         if ev == "spot":
             return [self._s("spot", f"{self.cs}, spot.")]
         if ev == "no_spot":
+            # Arma says which code is lasing and which one the pilot was given: a mismatch is the JTAC's
+            # to fix, so the pilot asks for the code instead of only "no spot"
+            have, want = _num(data.get("have_code"), 0), _num(data.get("want_code"), 0)
+            if have and want and int(have) != int(want):
+                return [("say", f"{self.cs}, no spot, confirm code {ln.digits(str(int(want)))}."),
+                        self._log("no_spot", have_code=int(have), want_code=int(want))]
             return [self._s("no_spot", f"{self.cs}, no spot."), self._log("no_spot")]
+        if ev == "release":
+            # brevity (JFIRE): "[number, weapon] AWAY" for bombs, RIFLE for an air-to-surface missile, guns
+            kind = str(data.get("kind", "")).lower()
+            word = {"gun": "guns", "guns": "guns", "missile": "rifle", "agm": "rifle"}.get(kind, "one away")
+            return [self._s("release", f"{self.cs}, {word}.", word=word), self._log("release", kind=kind)]
         if ev == "off":
             self.state = "OFF"
             self.smoke_called = False

@@ -191,6 +191,25 @@ class TestPilotPerfect(unittest.TestCase):
         self.assertEqual(self.p.task["dist_nm"], 6.2)
         self.assertEqual(self.p.task["tgt"], "two trucks in the open")
 
+    def test_release_and_code_mismatch_calls(self):
+        self.assertEqual(says(self.p.event("release", {"kind": "lgb"})), ["Hog 11, one away."])
+        self.assertEqual(says(self.p.event("release", {"kind": "gun"})), ["Hog 11, guns."])
+        self.assertEqual(says(self.p.event("release", {"kind": "missile"})), ["Hog 11, rifle."])
+        self.assertEqual(says(self.p.event("no_spot", {"have_code": 1511, "want_code": 1688})),
+                         ["Hog 11, no spot, confirm code one six eight eight."])
+        self.assertEqual(says(self.p.event("no_spot", {"have_code": 0, "want_code": 1688})), ["Hog 11, no spot."])
+
+    def test_ordnance_reaches_arma(self):
+        # Arma's attack reads "ord": the JTAC's choice of weapon has to be in the task it gets
+        import nineline as nl
+        acts = self.p.hear("Hog 11, Anvil, nine-line follows, IP Alpha, heading 270, offset left, 6.2, 2100 feet, "
+                           "truck in the open, grid 38T LM 123 456, laser 1688, friendlies south 800, egress north, "
+                           "ordnance guns")
+        sent = [m for a, m in acts if a == "send"] + [m for a, m in self.p.hear("readback correct") if a == "send"]
+        self.assertTrue(any(m.get("t") == "cas_task" and m.get("ord") == "gun" for m in sent), sent)
+        for words, want in [("GBU-12", "lgb"), ("mk 82", "bomb"), ("30 mike mike", "gun"), ("no guns", None), ("", None)]:
+            self.assertEqual(nl.ord_of(nl.normalize(words)), want, words)
+
     def test_happy_path(self):
         self.run_to_in()
         self.clk.t += 5
