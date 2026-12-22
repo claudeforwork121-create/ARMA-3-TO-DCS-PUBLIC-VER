@@ -162,6 +162,24 @@ end
 
 -- ------------------------------------------------------------------ weapons
 
+
+-- DCS stops rescheduling a timer function the first time it throws: that loop would be gone for
+-- the rest of the mission with one line in dcs.log. Each loop runs inside this instead: the error
+-- is logged (first, then every 100th), shown once, and the loop carries on.
+B.loopErrors = {}
+local function guarded(name, f)
+  return function(a, t)
+    local ok, r = pcall(f, a, t)
+    if ok then return r end
+    local n = (B.loopErrors[name] or 0) + 1
+    B.loopErrors[name] = n
+    if n == 1 or n % 100 == 0 then log("loop " .. name .. " failed (" .. n .. " so far, still running): " .. tostring(r)) end
+    if n == 1 then trigger.action.outTextForCoalition(coalition.side.BLUE, "Arma bridge: the " .. name .. " loop hit an error (see dcs.log); it keeps running", 10) end
+    return (t or timer.getTime()) + 1
+  end
+end
+B.guarded = guarded
+
 local H = {}
 function H:onEvent(e)
   if e.id == world.event.S_EVENT_SHOT and isPilot(e.initiator) and e.weapon then
@@ -425,10 +443,36 @@ end
 
 B.commands = C
 
+-- what each command needs, so a broken message is refused with the field named (the DLL already
+-- checks what it converts; this catches a mismatch between versions or a hand-made message)
+-- (laser, IR and strobe without an id are the JTAC's own)
+local NEEDS = {
+  laser = { "lat", "lon" }, ir = { "lat", "lon" }, strobe = { "lat", "lon" }, smoke = { "lat", "lon" },
+  unit = { "id", "lat", "lon" }, unitgone = { "id" }, static = { "id", "lat", "lon" },
+}
+local NUMERIC = { lat = true, lon = true, llat = true, llon = true, h = true, hdg = true, code = true, dmg = true }
+function B.checkFields(m)
+  for _, k in ipairs(NEEDS[m.t] or {}) do
+    if m[k] == nil then return "no " .. k end
+  end
+  for k in pairs(NUMERIC) do
+    local v = m[k]
+    if v ~= nil and (type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge) then return k .. " is not a number" end
+  end
+  if m.id ~= nil and type(m.id) ~= "string" and type(m.id) ~= "number" then return "id is a " .. type(m.id) end
+  return nil
+end
+
 function B.cmd(m)
   if type(m) ~= "table" or not m.t then return end
   local f = C[m.t]
   if not f then log("unknown command " .. tostring(m.t)); return end
+  local bad = B.checkFields(m)
+  if bad then
+    B.badFields = (B.badFields or 0) + 1
+    if B.badFields <= 20 or B.badFields % 100 == 0 then log("command " .. tostring(m.t) .. " refused: " .. bad .. " (" .. B.badFields .. " so far)") end
+    return
+  end
   local ok, err = pcall(f, m)
   if not ok then log("command " .. m.t .. " failed: " .. tostring(err)) end
 end
@@ -514,7 +558,7 @@ function B.start()
       local okb = B.udp_in:setsockname("*", B.cfg.port_in)
       if okb then
         B.mode = "direct"
-        timer.scheduleFunction(B.tickIn, nil, timer.getTime() + 1)
+        timer.scheduleFunction(guarded("in", B.tickIn), nil, timer.getTime() + 1)
       else
         B.udp_in = nil
         B.mode = "direct"
@@ -522,9 +566,19 @@ function B.start()
       end
     end
   end
+  -- an error for one event is counted and logged with the event, never silent
+  local rawOnEvent = H.onEvent
+  local evErrors = 0
+  function H:onEvent(e)
+    local ok, err = pcall(rawOnEvent, self, e)
+    if not ok then
+      evErrors = evErrors + 1
+      if evErrors == 1 or evErrors % 100 == 0 then log("event " .. tostring(e and e.id) .. " failed (" .. evErrors .. " so far): " .. tostring(err)) end
+    end
+  end
   world.addEventHandler(H)
-  timer.scheduleFunction(B.tickWeapons, nil, timer.getTime() + 1)
-  timer.scheduleFunction(B.tickStrobe, nil, timer.getTime() + 1)
+  timer.scheduleFunction(guarded("weapons", B.tickWeapons), nil, timer.getTime() + 1)
+  timer.scheduleFunction(guarded("strobe", B.tickStrobe), nil, timer.getTime() + 1)
   log("started, transport = " .. B.mode)
 end
 

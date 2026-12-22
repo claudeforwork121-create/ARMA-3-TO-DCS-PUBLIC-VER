@@ -78,7 +78,7 @@ READBACK = {
 
 def event_words(ev, data):
     """isr_event from Arma -> what the drone operator says."""
-    d = data or {}
+    d = data if isinstance(data, dict) else {}   # another script version's data must not raise
     if ev == "up":
         if d.get("already"):
             return "already up."

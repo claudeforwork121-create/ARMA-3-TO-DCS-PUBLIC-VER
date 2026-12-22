@@ -349,9 +349,11 @@ $files = [ordered]@{
     'AI Pilot.bat' = "@echo off`r`ntitle AI Pilot - hold Caps Lock to talk`r`ncd /d `"$Root\voice`"`r`n$pyq service.py$voiceArgs --ptt `"caps lock`"`r`npause`r`n"
     'AI Pilot - drone (buddy night).bat' = "@echo off`r`ntitle AI Pilot - ISR drone - hold Caps Lock to talk`r`ncd /d `"$Root\voice`"`r`n$pyq service.py --isr$voiceArgs --ptt `"caps lock`"`r`npause`r`n"
     'Practice (no Arma).bat' = "@echo off`r`ntitle Practice - type your calls`r`ncd /d `"$Root\voice`"`r`n$pyq service.py --text --fake-arma$voiceArgs`r`npause`r`n"
-    'Debrief last session.bat' = "@echo off`r`ncd /d `"$Root`"`r`nfor /f `"delims=`" %%f in ('dir /b /od `"%LOCALAPPDATA%\Arma 3\*.rpt`"') do set RPT=%%f`r`n$pyq tools\cas_score.py `"%LOCALAPPDATA%\Arma 3\%RPT%`" --voice-log voice\cas_log.txt`r`npause`r`n"
+    'Debrief last session.bat' = "@echo off`r`ncd /d `"$Root`"`r`nfor /f `"delims=`" %%f in ('dir /b /od `"%LOCALAPPDATA%\Arma 3\*.rpt`"') do set RPT=%%f`r`nif not defined RPT (echo No Arma log yet: play a session first. & pause & exit /b 1)`r`n$pyq tools\cas_score.py `"%LOCALAPPDATA%\Arma 3\%RPT%`" --voice-log voice\cas_log.txt`r`npause`r`n"
 }
 foreach ($k in $files.Keys) {
+    # batch files are ASCII here: a letter outside A-Z in a folder name would become "?" and break the launcher
+    if ($files[$k] -match '[^\x00-\x7F]') { Warn "$k uses a folder with a non-English letter in its name; it may not start. Move the repo (or Arma) to a plain folder name and run this again." }
     Set-Content -Path (Join-Path $LaunchDir $k) -Value $files[$k] -Encoding ASCII
     Set-Content -Path (Join-Path $Root $k) -Value $files[$k] -Encoding ASCII
 }

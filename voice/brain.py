@@ -80,6 +80,15 @@ def say_digits(d):
     return d[:h] + " " + d[h:]
 
 
+def _num(v, default):
+    """A number from an Arma event field; anything that isn't one gives the default."""
+    try:
+        f = float(v)
+        return f if f == f else default
+    except (TypeError, ValueError):
+        return default
+
+
 class Pilot:
     def __init__(self, callsign="Hog 11", jtac="Anvil", mistake_level=1, seed=None, clock=time.monotonic,
                  coaching=1, variety=False, swearing=True):
@@ -489,7 +498,11 @@ class Pilot:
 
     # ------------------------------------------------------------ Arma events
     def event(self, ev, data=None):
-        data = data or {}
+        # Arma sends {"ev": "<name>", "data": {...}}; anything else (another script version, a hand-made
+        # test packet) is ignored or read as empty rather than raising
+        if not isinstance(ev, str) or not ev:
+            return []
+        data = data if isinstance(data, dict) else {}
         if "sig" in data:
             try:
                 self.sig = max(0.0, min(1.0, float(data["sig"])))
@@ -525,7 +538,7 @@ class Pilot:
                 return [self._s("lost", f"{self.cs}, defending, off."), self._log("lost")]
             self.defending_until = self.clock() + 15
             self.close_call = True
-            self.betty_q += ["warning"] + (["pull_up"] if float(data.get("agl", 9999)) < 250 else [])
+            self.betty_q += ["warning"] + (["pull_up"] if _num(data.get("agl"), 9999) < 250 else [])
             bear = DIR_WORDS.get(str(data.get("bear", "")).upper(), "")
             return [self._s("defending", f"{self.cs}, defending, off.", bear=bear,
                             side=self.vrng.choice(["left", "right"])), self._log("defending")]

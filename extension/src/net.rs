@@ -37,6 +37,7 @@ pub struct Bridge {
     t0: Instant,
     pub local_port: u16,
     warned: Arc<Mutex<Vec<String>>>,
+    thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Bridge {
@@ -54,9 +55,10 @@ impl Bridge {
         let stats = Arc::new(Stats::default());
         let tf = Arc::new(tf);
         let warned = Arc::new(Mutex::new(Vec::new()));
+        let thread;
         {
             let (running, stats, tf, warned) = (running.clone(), stats.clone(), tf.clone(), warned.clone());
-            std::thread::spawn(move || {
+            thread = std::thread::spawn(move || {
                 // the largest UDP datagram: a smaller buffer cuts long messages off (an error on Windows)
                 let mut buf = vec![0u8; 65536];
                 // one tracker per DCS script: Export.lua (jet, hello) and the mission script
@@ -97,13 +99,20 @@ impl Bridge {
                             }
                         }
                     }
-                    let (f, d) = to_sqf(&msg, &tf, &wm);
-                    deliver(f, d);
-                    stats.forwarded.fetch_add(1, Ordering::Relaxed);
+                    // a panic here would end this thread and the bridge would go quiet: count it and go on
+                    let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        let (f, d) = to_sqf(&msg, &tf, &wm);
+                        deliver(f, d);
+                    }));
+                    if done.is_ok() {
+                        stats.forwarded.fetch_add(1, Ordering::Relaxed);
+                    } else {
+                        stats.bad.fetch_add(1, Ordering::Relaxed);
+                    }
                 }
             });
         }
-        Ok(Self { stats, running, out, dcs, tf, seq: AtomicU64::new(0), t0: Instant::now(), local_port, warned })
+        Ok(Self { stats, running, out, dcs, tf, seq: AtomicU64::new(0), t0: Instant::now(), local_port, warned, thread: Some(thread) })
     }
 
     /// Arma -> DCS: validate, convert, send. Returns "ok" or the error text.
@@ -138,8 +147,13 @@ impl Bridge {
 }
 
 impl Drop for Bridge {
+    /// Stops the thread and waits for it (at most one 200 ms receive timeout), so the port is
+    /// free again for the next mission's "init".
     fn drop(&mut self) {
         self.stop();
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
     }
 }
 
@@ -153,6 +167,15 @@ mod tests {
     }
     fn wm() -> WeaponMap {
         WeaponMap::from_json_str(include_str!("../../config/weapon_map.json")).unwrap()
+    }
+
+    #[test]
+    fn a_new_mission_can_start_on_the_same_port_at_once() {
+        let first = Bridge::start(0, "127.0.0.1:9".parse().unwrap(), tf(), wm(), |_, _| {}).unwrap();
+        let port = first.local_port;
+        drop(first); // what "init" does for the next mission: waits for the thread, frees the port
+        let second = Bridge::start(port, "127.0.0.1:9".parse().unwrap(), tf(), wm(), |_, _| {});
+        assert!(second.is_ok(), "port {port} still held: {:?}", second.err());
     }
 
     #[test]

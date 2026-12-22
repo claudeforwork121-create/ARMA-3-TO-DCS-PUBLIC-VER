@@ -39,8 +39,7 @@ function LuaExportStart()
   end
 end
 
-function LuaExportAfterNextFrame()
-  if prevAfter then pcall(prevAfter) end
+local function abAfterNextFrame()
   local t = LoGetModelTime and LoGetModelTime() or 0
   if t >= AB.next_hello then
     AB.next_hello = t + 1
@@ -64,6 +63,19 @@ function LuaExportAfterNextFrame()
     '{"t":"jet","seq":%d,"ts":%s,"lat":%s,"lon":%s,"agl":%s,"hdg":%s,"pitch":%s,"bank":%s,"vel":[%s,%s,%s],"gear":%s,"flaps":%s,"ab":0}',
     AB.seq, f(t, 3), f(me.LatLongAlt.Lat, 7), f(me.LatLongAlt.Long, 7), f(agl, 2),
     f(me.Heading, 5), f(me.Pitch, 5), f(me.Bank, 5), f(v.x, 2), f(v.z, 2), f(v.y, 2), f(gear, 2), f(flaps, 2)))
+end
+
+-- the other export scripts (SRS, Tacview...) run first and never see our errors; ours are
+-- logged once in dcs.log (then every 1000th) instead of an error every frame
+function LuaExportAfterNextFrame()
+  if prevAfter then pcall(prevAfter) end
+  local ok, err = pcall(abAfterNextFrame)
+  if not ok then
+    AB.errors = (AB.errors or 0) + 1
+    if (AB.errors == 1 or AB.errors % 1000 == 0) and log and log.write then
+      log.write("ArmaBridge", log.ERROR, "error in the export (" .. AB.errors .. " so far, still running): " .. tostring(err))
+    end
+  end
 end
 
 function LuaExportStop()

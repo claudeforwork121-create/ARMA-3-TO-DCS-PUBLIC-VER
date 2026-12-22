@@ -59,6 +59,20 @@ def lua():
     return L
 
 
+def _lua_table(L, d):
+    """A Python dict as a Lua table (nested dicts and lists too; None = field absent)."""
+    out = {}
+    for k, v in d.items():
+        if v is None:
+            continue
+        if isinstance(v, dict):
+            v = L.table_from(_lua_table(L, v))
+        elif isinstance(v, list):
+            v = L.table_from(v)
+        out[k] = v
+    return out
+
+
 class MissionScript(unittest.TestCase):
     def test_jet_death_reaches_arma_once(self):
         def deaths(setup, events):
@@ -77,6 +91,66 @@ class MissionScript(unittest.TestCase):
                                 "handler:onEvent({ id = world.event.S_EVENT_DEAD, initiator = jet })"), ["jetdead"])
         # someone else's aircraft
         self.assertEqual(deaths("", "handler:onEvent({ id = world.event.S_EVENT_DEAD, initiator = mkunit('VIPER 21') })"), [])
+
+    def test_loops_survive_errors(self):
+        L = lua()
+        # every scheduled loop is guarded: with the DCS API broken under them they still reschedule
+        L.execute("""
+          coalition.getPlayers = function() error("api broke") end
+          world.searchObjects = function() error("api broke") end
+          env.mission = nil
+          results = {}
+          for i, s in ipairs(sched) do results[i] = s.f(nil, now) end
+        """)
+        n = L.eval("#sched")
+        self.assertGreaterEqual(n, 2)   # weapons and strobe (receive needs a socket)
+        for i in range(1, n + 1):
+            self.assertIsInstance(L.eval(f"results[{i}]"), (int, float), f"loop {i} stopped rescheduling")
+        # a loop that throws: logged once, shown once, rescheduled a second later
+        L.execute("""
+          log_lines = {}; texts = {}
+          g = ArmaBridge.guarded("test", function() error("boom") end)
+          r1 = g(nil, 50); r2 = g(nil, 51)
+        """)
+        self.assertEqual(L.eval("r1"), 51)
+        self.assertEqual(L.eval("r2"), 52)
+        logs = [L.eval(f"log_lines[{i}]") for i in range(1, L.eval("#log_lines") + 1)]
+        self.assertEqual(sum("loop test failed" in x for x in logs), 1, logs)
+        self.assertEqual(L.eval("#texts"), 1)
+        # an event that throws is caught and logged
+        L.execute("log_lines = {}; handler:onEvent({ id = world.event.S_EVENT_SHOT, initiator = jet, weapon = 'not a weapon' })")
+        L.execute("handler:onEvent(nil)")
+
+    def test_every_arma_command_survives_bad_input(self):
+        import random
+        rnd = random.Random(7)
+        cmds = ["laser", "laseroff", "ir", "iroff", "strobe", "strobeoff", "smoke", "notice", "hit",
+                "unit", "unitgone", "static"]
+        good = {"id": "SABER 11", "lat": 41.01, "lon": 44.02, "h": 2, "code": 1688, "mode": "flash", "color": "red",
+                "dmg": 0.3, "by": "9K38", "side": "red", "kind": "inf_rifle", "llat": 41.011, "llon": 44.021,
+                "type": "House", "text": "hello", "x": 1, "y": 2}
+        nasty = [None, "", "x", -1, 0, 1e300, -1e300, True, [], {"a": 1}, "\\"]
+        L = lua()
+        L.execute("log_lines = {}")
+        for i in range(4000):
+            m = {"t": rnd.choice(cmds)}
+            for k, v in good.items():
+                r = rnd.random()
+                if r < 0.55: m[k] = v
+                elif r < 0.75: m[k] = rnd.choice(nasty)
+            L.execute("ArmaBridge.cmd(...)", L.table_from(_lua_table(L, m)))
+        logs = [L.eval(f"log_lines[{i}]") or "" for i in range(1, L.eval("#log_lines") + 1)]
+        crashes = [x for x in logs if "failed:" in x]
+        # broken messages are refused with the field named; none gets as far as a Lua error
+        self.assertEqual(crashes, [], crashes[:3])
+        self.assertTrue(any("refused: no lat" in x for x in logs))
+        # and a complete, well-formed message of each kind never fails
+        L.execute("log_lines = {}")
+        for c in cmds:
+            L.execute("ArmaBridge.cmd(...)", L.table_from(_lua_table(L, dict(good, t=c))))
+        logs = [L.eval(f"log_lines[{i}]") or "" for i in range(1, L.eval("#log_lines") + 1)]
+        self.assertEqual([x for x in logs if "failed" in x], [], "a good message failed")
+        self.fuzz_failures = crashes
 
     def test_strobe(self):
         L = lua()
@@ -253,6 +327,63 @@ class MissionScript(unittest.TestCase):
         # 41.9841853 must survive to about 1 cm, not be cut to 41.98419 (about 1 m)
         self.assertAlmostEqual(float(L.eval("ArmaBridge.json(41.9841853)")), 41.9841853, places=7)
         self.assertEqual(L.eval("ArmaBridge.json(0/0)"), "0")
+
+
+HOOK_STUB = r"""
+logs = {}
+log = { INFO = 1, WARNING = 2, ERROR = 3, write = function(_, lvl, s) logs[#logs + 1] = s end }
+lfs = { currentdir = function() return "." end }
+inbox, sent, pushed = {}, {}, {}
+bind_ok = true
+local function udp()
+  local u = {}
+  function u:settimeout() end
+  function u:setsockname() if bind_ok then return 1 else return nil, "address already in use" end end
+  function u:receive() return table.remove(inbox, 1) end
+  function u:sendto(s) sent[#sent + 1] = s end
+  function u:close() end
+  return u
+end
+package.preload["socket"] = function() return { udp = udp } end
+model_t = 0
+DCS = { getModelTime = function() return model_t end, setUserCallbacks = function(h) hook = h end }
+net = {
+  json2lua = function(s) if s:sub(1, 1) ~= "{" then error("not json") end return { t = "hb" } end,
+  dostring_in = function(state, code) if code:find("drain") then return drained or "" end; pushed[#pushed + 1] = code; return "" end,
+}
+"""
+
+
+class Hook(unittest.TestCase):
+    def load(self, bind_ok=True):
+        L = lupa.LuaRuntime(unpack_returned_tuples=True)
+        L.execute(HOOK_STUB)
+        L.execute(f"bind_ok = {'true' if bind_ok else 'false'}")
+        with open(os.path.join(ROOT, "Scripts", "Hooks", "ArmaBridge.lua"), encoding="utf-8") as f:
+            L.execute(f.read())
+        L.execute("hook.onSimulationStart()")
+        return L
+
+    def test_bad_json_and_errors_never_stop_the_relay(self):
+        L = self.load()
+        L.execute("""
+          inbox = { "garbage", '{"t":"hb"}', "also garbage" }
+          drained = '{"t":"jet"}\\n{"t":"cm"}'
+          model_t = 1; hook.onSimulationFrame()
+        """)
+        self.assertEqual(L.eval("#pushed"), 1)             # the good message went into the mission
+        self.assertEqual(L.eval("#sent"), 2)               # both queued lines went to Arma
+        # an error inside the frame is logged once, and the next frame still runs
+        L.execute("net.dostring_in = function() error('mission state gone') end; model_t = 2; hook.onSimulationFrame(); model_t = 3; hook.onSimulationFrame()")
+        logs = [L.eval(f"logs[{i}]") for i in range(1, L.eval("#logs") + 1)]
+        self.assertEqual(sum("hook frame failed" in x for x in logs), 1, logs)
+
+    def test_port_in_use_is_said(self):
+        L = self.load(bind_ok=False)
+        logs = [L.eval(f"logs[{i}]") for i in range(1, L.eval("#logs") + 1)]
+        self.assertTrue(any("can't listen" in x for x in logs), logs)
+        L.execute("drained = '{\"t\":\"jet\"}'; model_t = 1; hook.onSimulationFrame()")
+        self.assertEqual(L.eval("#sent"), 1)               # sending to Arma still works
 
 
 if __name__ == "__main__":
