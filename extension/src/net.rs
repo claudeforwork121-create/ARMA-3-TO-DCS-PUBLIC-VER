@@ -57,7 +57,8 @@ impl Bridge {
         {
             let (running, stats, tf, warned) = (running.clone(), stats.clone(), tf.clone(), warned.clone());
             std::thread::spawn(move || {
-                let mut buf = [0u8; 4096];
+                // the largest UDP datagram: a smaller buffer cuts long messages off (an error on Windows)
+                let mut buf = vec![0u8; 65536];
                 // one tracker per DCS script: Export.lua (jet, hello) and the mission script
                 // (weapons) count seq separately, so a shared tracker dropped weapon messages
                 // whenever the jet's count was less than 1000 ahead of the weapons'
@@ -65,7 +66,14 @@ impl Bridge {
                 while running.load(Ordering::SeqCst) {
                     let n = match sock.recv(&mut buf) {
                         Ok(n) => n,
-                        Err(_) => continue,
+                        // the 200 ms timeout that lets the loop see `running`
+                        Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
+                        // anything else (a datagram cut short, a reset): counted, so it shows in stats
+                        Err(_) => {
+                            stats.received.fetch_add(1, Ordering::Relaxed);
+                            stats.bad.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        }
                     };
                     stats.received.fetch_add(1, Ordering::Relaxed);
                     let msg = match DcsMsg::parse(&buf[..n]) {
@@ -75,7 +83,7 @@ impl Bridge {
                             continue;
                         }
                     };
-                    if !seq[msg.stream()].accept(msg.seq()) {
+                    if !seq[msg.stream()].accept_ts(msg.seq(), msg.ts()) {
                         stats.stale.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }

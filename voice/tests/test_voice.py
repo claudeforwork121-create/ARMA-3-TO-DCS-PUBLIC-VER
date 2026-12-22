@@ -179,6 +179,18 @@ class TestPilotPerfect(unittest.TestCase):
         self.assertEqual(self.p.state, "IN_CALLED")
         self.assertIn("in from the east", says(acts)[0])
 
+    def test_bare_answers_to_say_again(self):
+        # the pilot asks for line 3 "like six point two": that answer alone must be taken, and line 5 too
+        acts = self.p.hear("Hog 11, Anvil, nine-line follows, IP Alpha, heading 270, offset left, 2100 feet, "
+                           "grid 38T LM 123 456, laser 1688, friendlies south 800, egress north")
+        self.assertIn("say again line 3 and 5", says(acts)[0])
+        self.assertIn("say again line 5", says(self.p.hear("six point two"))[0])
+        self.assertIn("say again", says(self.p.hear("stand by"))[0])      # not taken as the target
+        acts = self.p.hear("two trucks in the open")
+        self.assertEqual(self.p.state, "AWAIT_CORRECT")
+        self.assertEqual(self.p.task["dist_nm"], 6.2)
+        self.assertEqual(self.p.task["tgt"], "two trucks in the open")
+
     def test_happy_path(self):
         self.run_to_in()
         self.clk.t += 5

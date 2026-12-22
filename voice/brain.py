@@ -315,6 +315,15 @@ class Pilot:
         if self.partial is not None and not (set(b) & {"cleared_hot", "continue_dry", "readback_correct", "rtb", "hold"}):
             f2, _, notes = nl.parse_nineline("nine-line follows, " + text)
             got = {k: v for k, v in f2.items() if k != "restr" or v}
+            # answering "say again line 3" with just the number ("six point two"), or line 5 with just the
+            # target ("truck in the open"): the parser needs context those lines don't have on their own
+            if not got:
+                bare = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(?:miles|nm|nautical miles)?\s*", n)
+                if "dist_nm" not in self.partial and bare:
+                    got = {"dist_nm": float(bare.group(1))}
+                elif "tgt" not in self.partial and "dist_nm" in self.partial and not b and re.search(r"[a-z]", n) \
+                        and len(n.split()) <= 8 and not re.search(r"\b(stand ?by|wait|say again|unable|negative|affirm)\b", n):
+                    got = {"tgt": text.strip(" ,.")}
             if got:
                 merged = dict(self.partial)
                 merged.update(got)

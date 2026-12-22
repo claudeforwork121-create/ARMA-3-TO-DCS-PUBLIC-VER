@@ -61,6 +61,17 @@ impl DcsMsg {
             | DcsMsg::Jetdead { seq, .. } => *seq,
         }
     }
+    pub fn ts(&self) -> f64 {
+        match self {
+            DcsMsg::Hello { ts, .. }
+            | DcsMsg::Jet { ts, .. }
+            | DcsMsg::Wshot { ts, .. }
+            | DcsMsg::Wpos { ts, .. }
+            | DcsMsg::Wimp { ts, .. }
+            | DcsMsg::Gun { ts, .. }
+            | DcsMsg::Jetdead { ts, .. } => *ts,
+        }
+    }
     pub fn parse(bytes: &[u8]) -> Result<Self, String> {
         let m: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
         m.check()?;
@@ -119,6 +130,7 @@ impl DcsMsg {
 #[derive(Debug, Default)]
 pub struct SeqTracker {
     last: Option<u64>,
+    last_ts: Option<f64>,
 }
 
 impl SeqTracker {
@@ -130,6 +142,22 @@ impl SeqTracker {
                 true
             }
         }
+    }
+
+    /// Like [`accept`](Self::accept), but also sees a restart by the DCS time stamp: when the
+    /// mission restarts, `seq` and `ts` both start again near 0. Going by `seq` alone, everything
+    /// up to the old count (about 30 a second of the old session) was dropped as stale.
+    pub fn accept_ts(&mut self, seq: u64, ts: f64) -> bool {
+        if let Some(lt) = self.last_ts {
+            if ts < lt - 2.0 {
+                self.last = None;
+            }
+        }
+        let ok = self.accept(seq);
+        if ok {
+            self.last_ts = Some(ts);
+        }
+        ok
     }
 }
 
@@ -315,6 +343,13 @@ mod tests {
         assert!(s.accept(11));
         assert!(s.accept(100_000));
         assert!(s.accept(1)); // restart
+        // a mission restart after a short session (seq under 1000) is seen by the time stamp
+        let mut s = SeqTracker::default();
+        assert!(s.accept_ts(600, 20.0));
+        assert!(!s.accept_ts(599, 19.97)); // ordinary late packet still dropped
+        assert!(s.accept_ts(3, 0.5));
+        assert!(s.accept_ts(4, 0.53));
+        assert!(!s.accept_ts(4, 0.53));
     }
 
     #[test]

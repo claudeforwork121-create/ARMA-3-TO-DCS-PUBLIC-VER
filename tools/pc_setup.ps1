@@ -73,6 +73,14 @@ param(
     [string]$PiperVoice = 'C:\piper\en_US-ryan-medium.onnx'
 )
 
+# Arma in another Steam library: use the folder the installer found (install\install.ps1 writes it)
+if (-not (Test-Path (Join-Path $ArmaDir 'arma3_x64.exe'))) {
+    $inst = Join-Path $env:LOCALAPPDATA 'LongHaul\installed.json'
+    if (Test-Path $inst) {
+        try { $a = (Get-Content $inst -Raw | ConvertFrom-Json).arma; if ($a -and (Test-Path (Join-Path $a 'arma3_x64.exe'))) { $ArmaDir = $a } } catch { Write-Verbose "installed.json unreadable: $_" }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
 $step = 0

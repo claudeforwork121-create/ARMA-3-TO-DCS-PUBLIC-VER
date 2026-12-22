@@ -228,7 +228,10 @@ camp_fnc_startOp = {
     camp_opState set ["objs", _objs apply { [_x select 0, _x select 1, false, []] }];   // type, arg, done, things
     private _mk = createMarker ["camp_op_area", _pos];
     _mk setMarkerShapeLocal "ELLIPSE"; _mk setMarkerSizeLocal [_rad, _rad]; _mk setMarkerColorLocal "ColorOPFOR"; _mk setMarkerBrush "FDiagonal";
-    [call camp_fnc_side, "camp_task", [format ["%1. Objectives: %2.", _name, (_objs apply { _x select 0 }) joinString ", "], _name, ""], _pos, "ASSIGNED", 1, true, "attack"] call BIS_fnc_taskCreate;
+    camp_taskN = (missionNamespace getVariable ["camp_taskN", 0]) + 1;   // a task of its own: the last op's late cleanup can't delete this one
+    private _tid = format ["camp_task_%1", camp_taskN];
+    camp_opState set ["task", _tid];
+    [call camp_fnc_side, _tid, [format ["%1. Objectives: %2.", _name, (_objs apply { _x select 0 }) joinString ", "], _name, ""], _pos, "ASSIGNED", 1, true, "attack"] call BIS_fnc_taskCreate;
     ["OP_START", [["id", _id], ["site", _kind], ["x", (_pos select 0) toFixed 0], ["y", (_pos select 1) toFixed 0]]] call camp_fnc_log;
     [] spawn camp_fnc_opLoop;
 };
@@ -459,7 +462,7 @@ camp_fnc_opLoop = {
         } forEach _objs;
         private _failed = camp_opState getOrDefault ["failed", ""];
         if (_failed isNotEqualTo "") exitWith {
-            ["camp_task", "FAILED"] call BIS_fnc_taskSetState;
+            [camp_opState getOrDefault ["task", "camp_task"], "FAILED"] call BIS_fnc_taskSetState;
             format ["Failed: %1", _failed] remoteExec ["hint", 0];
             ["OP_FAILED", [["id", _id], ["why", _failed]]] call camp_fnc_log;
             if ((_id select [0, 4]) == "job:") then {
@@ -470,7 +473,7 @@ camp_fnc_opLoop = {
             [] spawn camp_fnc_opCleanup;
         };
         if ((_objs findIf { !(_x select 2) }) < 0) exitWith {
-            ["camp_task", "SUCCEEDED"] call BIS_fnc_taskSetState;
+            [camp_opState getOrDefault ["task", "camp_task"], "SUCCEEDED"] call BIS_fnc_taskSetState;
             if ((_id select [0, 4]) == "job:") then { [_id] call camp_fnc_completeJob } else { [_id, true] call camp_fnc_completeOp };
             [] spawn camp_fnc_opCleanup;
         };
@@ -480,16 +483,17 @@ camp_fnc_opLoop = {
 camp_fnc_abortOp = {
     if (camp_activeOp == "") exitWith {};
     ["OP_ABORT", [["id", camp_activeOp]]] call camp_fnc_log;
-    ["camp_task", "CANCELED"] call BIS_fnc_taskSetState;
+    [camp_opState getOrDefault ["task", "camp_task"], "CANCELED"] call BIS_fnc_taskSetState;
     [] spawn camp_fnc_opCleanup;
 };
 
 camp_fnc_opCleanup = {
     private _units = +camp_opUnits; private _objs = +camp_opObjects;
+    private _tid = camp_opState getOrDefault ["task", "camp_task"];   // this op's task, read before a new op replaces camp_opState
     camp_activeOp = ""; publicVariable "camp_activeOp";
     deleteMarker "camp_op_area";
     sleep 600;
     // only what no player can see
     { private _o = _x; if (!isNull _o && { (allPlayers findIf { _x distance2D _o < 800 }) < 0 }) then { deleteVehicle _o } } forEach (_units + _objs);
-    ["camp_task"] call BIS_fnc_deleteTask;
+    [_tid] call BIS_fnc_deleteTask;
 };

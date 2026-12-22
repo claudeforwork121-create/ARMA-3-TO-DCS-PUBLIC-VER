@@ -122,13 +122,28 @@ local function agl(p)
 end
 
 local function pilot()
-  if B.cfg.pilot_unit then return Unit.getByName(B.cfg.pilot_unit) end
-  for _, u in ipairs(coalition.getPlayers(coalition.side.BLUE) or {}) do
-    if u and u:isExist() and u:getDesc().category == Unit.Category.AIRPLANE then return u end
+  local found = nil
+  if B.cfg.pilot_unit then
+    found = Unit.getByName(B.cfg.pilot_unit)
+  else
+    for _, u in ipairs(coalition.getPlayers(coalition.side.BLUE) or {}) do
+      if u and u:isExist() and u:getDesc().category == Unit.Category.AIRPLANE then found = u; break end
+    end
   end
-  return nil
+  -- remembered: when the aircraft dies it can drop out of the player list before the event arrives
+  if found then pcall(function() B.lastPilotName = found:getName() end) end
+  return found
 end
 B.pilot = pilot
+
+-- was this the pilot's aircraft? Works for a unit that is dead or already gone.
+local function wasPilot(u)
+  if not u then return false end
+  local ok, n = pcall(function() return u:getName() end)
+  if not ok or not n then return false end
+  pilot()
+  return n == (B.cfg.pilot_unit or B.lastPilotName)
+end
 
 local function isPilot(u)
   local p = pilot()
@@ -163,8 +178,13 @@ function H:onEvent(e)
   elseif e.id == world.event.S_EVENT_SHOOTING_END and isPilot(e.initiator) then
     B.emit({ t = "gun", on = false, type = e.weapon_name or "GAU8" })
   elseif (e.id == world.event.S_EVENT_DEAD or e.id == world.event.S_EVENT_CRASH or e.id == world.event.S_EVENT_PILOT_DEAD)
-      and e.initiator and B.cfg.pilot_unit == nil and isPilot(e.initiator) then
-    B.emit({ t = "jetdead", cause = tostring(e.id) })
+      and wasPilot(e.initiator) then
+    -- DEAD, CRASH and PILOT_DEAD can all come for one loss: Arma hears it once
+    local now = timer.getTime()
+    if now - (B.deadAt or -100) > 5 then
+      B.deadAt = now
+      B.emit({ t = "jetdead", cause = tostring(e.id) })
+    end
   end
 end
 

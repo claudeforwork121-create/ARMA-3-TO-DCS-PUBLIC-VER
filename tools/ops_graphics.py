@@ -202,10 +202,11 @@ def write_sqf(path: str, pts: List[Dict], cells: List[Dict]) -> None:
         cx, cy = (c["x0"] + c["x1"]) / 2, (c["y0"] + c["y1"]) / 2
         lines += [
             f'_m = createMarker ["og_kb_{c["name"]}", [{cx:.1f}, {cy:.1f}]];',
-            '_m setMarkerShape "RECTANGLE"; _m setMarkerBrush "Border"; _m setMarkerColor "ColorBlack";',
+            # every change but the last is local: the last global one sends the whole marker once
+            '_m setMarkerShapeLocal "RECTANGLE"; _m setMarkerBrushLocal "Border"; _m setMarkerColorLocal "ColorBlack";',
             f"_m setMarkerSize [{CELL/2:.1f}, {CELL/2:.1f}];",
             f'_l = createMarker ["og_kbl_{c["name"]}", [{c["x0"] + 400:.1f}, {c["y1"] - 400:.1f}]];',
-            f'_l setMarkerType "mil_dot"; _l setMarkerColor "ColorBlack"; _l setMarkerAlpha 0.8; _l setMarkerText "{c["name"]}";',
+            f'_l setMarkerTypeLocal "mil_dot"; _l setMarkerColorLocal "ColorBlack"; _l setMarkerAlphaLocal 0.8; _l setMarkerText "{c["name"]}";',
         ]
     for p in pts:
         if not p["in_arma"]:
@@ -214,7 +215,7 @@ def write_sqf(path: str, pts: List[Dict], cells: List[Dict]) -> None:
         typ = "mil_triangle" if p["kind"] == "TRP" else "mil_circle"
         lines += [
             f'_p = createMarker ["{mid}", [{p["arma_x"]:.1f}, {p["arma_y"]:.1f}]];',
-            f'_p setMarkerType "{typ}"; _p setMarkerColor "ColorBLUFOR"; _p setMarkerText "{p["name"]}";',
+            f'_p setMarkerTypeLocal "{typ}"; _p setMarkerColorLocal "ColorBLUFOR"; _p setMarkerText "{p["name"]}";',
         ]
     outside = ", ".join(p["name"] for p in pts if not p["in_arma"])
     lines.append(f'diag_log "[ops_graphics] markers created. DCS-only points: {outside}";')

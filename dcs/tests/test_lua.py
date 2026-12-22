@@ -60,6 +60,24 @@ def lua():
 
 
 class MissionScript(unittest.TestCase):
+    def test_jet_death_reaches_arma_once(self):
+        def deaths(setup, events):
+            L = lua()
+            L.execute(setup + "\nArmaBridge.pilot()")     # alive and seen once, as in any real sortie
+            L.execute(events)
+            out = L.eval("ArmaBridge.drain()")
+            return [json.loads(x)["t"] for x in out.split("\n") if x] if out else []
+        # the dead aircraft has already left the player list when DCS reports it
+        self.assertEqual(deaths("", "coalition.getPlayers = function() return {} end; "
+                                    "handler:onEvent({ id = world.event.S_EVENT_CRASH, initiator = jet })"), ["jetdead"])
+        # DEAD, CRASH and PILOT_DEAD for one loss: Arma hears it once
+        self.assertEqual(deaths("", "for _, e in ipairs({8, 5, 9}) do handler:onEvent({ id = e, initiator = jet }) end"), ["jetdead"])
+        # a mission that names the pilot's unit
+        self.assertEqual(deaths("ArmaBridge.cfg.pilot_unit = 'HAWG 11'; Unit.getByName = function(n) if n == 'HAWG 11' then return jet end end",
+                                "handler:onEvent({ id = world.event.S_EVENT_DEAD, initiator = jet })"), ["jetdead"])
+        # someone else's aircraft
+        self.assertEqual(deaths("", "handler:onEvent({ id = world.event.S_EVENT_DEAD, initiator = mkunit('VIPER 21') })"), [])
+
     def test_strobe(self):
         L = lua()
         L.execute("spots = {}; added = {}")               # drop whatever load-time code made
