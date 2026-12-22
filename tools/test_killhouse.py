@@ -9,7 +9,6 @@ import shutil
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from collections import deque
 
 import killhouse_gen as G
 import killhouse_score as S
@@ -65,7 +64,6 @@ def synth_events(layout, *, funnel_door=None, hit=False, civ_hit=False, glass_ca
         lines.append("13:00:00 [KH]|%.2f|%s|%s" % (t, ev, ";".join("%s=%s" % kv_ for kv_ in kv.items())))
 
     log("START", seed=layout["seed"], difficulty=layout["difficulty"], par=layout["par_s"])
-    people_by_cell = {tuple(p["cell"]): p for p in layout["people"]}
     seen_regions = set()
     dmc_cells = {tuple(cc) for dm in layout["dmc"] for cc in dm["cells"]}
     prev = None

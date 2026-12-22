@@ -40,7 +40,7 @@ from typing import List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bridge_transform import (  # noqa: E402
-    FITTERS, IDENTITY, Transform, apply_affine, box_origin, utm_zone_for,
+    FITTERS, IDENTITY, Transform, apply_affine, box_origin,
 )
 
 PASS_RMS_M = 5.0
@@ -282,7 +282,7 @@ def cmd_fit(a: argparse.Namespace) -> None:
         "landmarks_file": os.path.basename(a.landmarks),
     }
     if bad_scale and not a.force:
-        raise SystemExit(f"\nNot written: fix the landmarks (look at the '<- check' lines), or add --force to write it anyway.")
+        raise SystemExit("\nNot written: fix the landmarks (look at the '<- check' lines), or add --force to write it anyway.")
     out = Transform(utm_zone=base.utm_zone, origin_e=base.origin_e, origin_n=base.origin_n,
                     north=base.north, model=model, affine=aff, fit=fit, notes=base.notes)
     dest = a.out or a.transform
