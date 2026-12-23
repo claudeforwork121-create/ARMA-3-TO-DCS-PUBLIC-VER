@@ -13,7 +13,48 @@ PMC Georgia stays in use until this is built. Nothing else depends on it.
 
 ---
 
-## Pipeline
+## Automatic route (decided 23 Dec 2026: no manual Terrain Builder work)
+
+**GameRealisticMap** (github.com/jetelain/ArmaRealMap) builds a finished Arma 3 terrain mod by itself:
+- the heightmap from NASA SRTM, OpenStreetMap roads, buildings, forests and fences, and Sentinel-2 satellite imagery;
+- all from one small config file;
+- from the command line: `genmod` for the full mod, `genwrp` for the terrain file only, `gentb` for Terrain Builder files.
+
+**Its terrain frame is UTM with the south-west corner pinned** (`TerrainAreaUTM`, read in its source on 23 Dec). That is exactly the frame `transform.json` already uses, so the transform is known before the map is even built. No landmarks to collect.
+
+| Step | Tool | By hand? |
+|---|---|---|
+| 1. Config + transform | `tools/auto_map.py config`: writes `map/<name>.grma3m` and `config/transform.json` for the same south-west corner, to the millimetre | no |
+| 2. Build the mod | `tools/auto_map.py build` runs GameRealisticMap's `genmod` | no. Waits minutes to hours |
+| 3. DCS's own offset | The terrain dump (step 2 below) gives DCS's roads. `tools/auto_map.py align --fetch` slides the real roads (OpenStreetMap, via the Overpass API) over DCS's roads, finds the shift where they line up best, and writes it into `transform.json`. It refuses when under 25% of the roads overlap | no. Run DCS once for the dump |
+| All three | `tools/make_map.ps1 -Lat 41.985 -Lon 44.115 -Name gori_dcs` | no |
+
+**One-time setup on the PC:**
+- install GameRealisticMap Studio and open it once, so it finds Arma 3 and writes its model list;
+- install Arma 3 Tools and Mikero's PboProject. These are GameRealisticMap's own requirements.
+
+**What players need:** the generated map mod, plus the GameRealisticMap asset mod it lists (Steam Workshop 2982306133 for the CentralEurope set). **VERIFY** the name.
+
+**Asset sets:**
+- `builtin:CentralEurope.grma3a` for Georgia/Caucasus;
+- `builtin:Sahel.grma3a` for arid boxes (DCS Syria, and later any GWOT box).
+
+**Heights come from SRTM, not DCS.** DCS's maps are also built from real elevation, so they should be close but not identical. The bridge already copes:
+- jets and weapons work from height above ground;
+- a ride-along helicopter is put on Arma's ground when it lands.
+
+Later, if it matters: feed DCS's own heights to GameRealisticMap through its elevation source setting (an HTTP endpoint in its DEM format), served locally from `heights.asc`. Not built.
+
+**Tested 23 Dec, offline only:**
+- the config's south-west corner round-trips to `transform.json`'s origin within 1 mm;
+- `align` finds a 12 m east / 7 m south shift to within 2 m on a synthetic DCS dump;
+- it refuses with no roads.
+
+GameRealisticMap itself hasn't been run here: it needs Windows and Arma 3.
+
+The manual pipeline below stays as the fallback. It's also how to use DCS's exact heights and buildings.
+
+## Pipeline (manual fallback)
 
 | Step | Tool | Output | Status |
 |---|---|---|---|
