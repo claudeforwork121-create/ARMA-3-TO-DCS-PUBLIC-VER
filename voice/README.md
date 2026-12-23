@@ -13,7 +13,8 @@ Push-to-talk → Whisper (CPU) → 9-line parser → pilot brain → Arma, with 
 | `radio_fx.py` | How he sounds: Joe (Piper) through an oxygen mask, from a jet cockpit, over a radio, plus Betty |
 | `stress.py` | How wound up he is, 0 to 1: rises with what happens in Arma, eases off over about a minute |
 | `lines.py` | His wording: several phrasings per call by stress, swearing (switchable), "uh", self-corrections, radio numbers |
-| `tests/` | Parser, brain, ISR, coaching, stress, lines and sound tests |
+| `srs.py`, `opus.py` | The radio net: SRS client and Opus codec (`--srs`) |
+| `tests/` | Parser, brain, ISR, coaching, stress, lines, sound and SRS tests |
 
 ## What you can say
 
@@ -55,6 +56,25 @@ The pilot is Piper's **Joe** voice (`en_US-joe-medium`). On top of that:
 - **Betty**: the jet's voice warnings in his headset, heard behind him: "Warning, warning" (missile, hit), "Pull up" (defending low), "Altitude, altitude" (gun-run pull-off), "Engine fire left/right", "Bingo, bingo". Generated with Piper's `en_US-amy-medium`; your own clips replace her: put `warning.wav`, `altitude.wav`, `pull_up.wav`, `fire_left.wav`, `fire_right.wav`, `bingo.wav` (16-bit WAV) in `%LOCALAPPDATA%\LongHaul\betty\`. Those stay on your PC, not in the repo.
 
 `--fx off` gives the plain voice with a simple radio filter (also what you get if numpy/scipy are missing).
+
+## On the radio net (SRS)
+
+He can live on a real SRS frequency instead of your speakers. That way the DCS pilot, the Arma players and he all hear each other (docs/design/radio-srs.md, step R2):
+
+```
+python service.py --voice ...\en_US-joe-medium.onnx --srs 192.168.1.20 --srs-freq 251.0 --srs-mod AM --ptt none
+```
+
+- **His replies** go out on that frequency.
+- **Anything keyed on it goes to Whisper**, so you talk to him with your normal SRS push-to-talk. Whisper gets each transmission once the sender lets go.
+- **EAM password:** add `--srs-password <blue password>` if the server uses External AWACS Mode.
+- **Keyboard PTT:** keep it as well with `--ptt "caps lock"`.
+- **Needs libopus:**
+  - Linux: libopus0.
+  - Windows: `pip install discord.py` brings one, or set `OPUS_DLL` to an `opus.dll`.
+  - Check with `python opus.py`.
+- **Files:** `srs.py` (the protocol, stdlib only), `opus.py`, `tests/test_srs.py`.
+- **Status:** untested against a real SRS server so far.
 
 ## Try it now, no mic, no Arma
 

@@ -38,7 +38,7 @@ speaker / ACRE2 <─┘
 - **Parser:** a strict grammar (section 4). No LLM. An unclear field produces a "say again" for that field. It never guesses.
 - **Pilot brain:** the state machine (section 5) and mistake model (section 6).
 - **Text to speech:** Piper, one offline voice per call sign, with a band-pass "radio" filter. Routed into ACRE2 if possible; otherwise played straight through with the filter. **VERIFY**
-- **Changed 23 Dec 2026:** radios move to SRS ([radio-srs.md](radio-srs.md)). The voice service becomes an SRS client: Piper output goes out on the CAS net as Opus, and the JTAC's voice on that net comes in to Whisper. The separate AI-pilot PTT key is then not needed. ACRE2 routing (and Phase 0 Test 14) apply only until step R2 is done.
+- **Changed 23 Dec 2026:** radios move to SRS ([radio-srs.md](radio-srs.md)). The voice service becomes an SRS client: Piper output goes out on the CAS net as Opus, and the JTAC's voice on that net comes in to Whisper. The separate AI-pilot PTT key is then not needed. ACRE2 routing (and Phase 0 Test 14) apply only until step R2 is done. **R2 written 23 Dec** (`--srs`, see `voice/README.md`); not yet run against a real SRS server.
 - **Link to Arma:** JSON over local UDP through the existing bridge extension, with new message types (section 9).
 
 ### 3.2 Arma side (`arma/ai_cas/`)
