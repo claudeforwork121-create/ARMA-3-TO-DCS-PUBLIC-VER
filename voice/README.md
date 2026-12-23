@@ -74,6 +74,13 @@ python service.py --voice ...\en_US-joe-medium.onnx --srs 192.168.1.20 --srs-fre
   - Windows: `pip install discord.py` brings one, or set `OPUS_DLL` to an `opus.dll`.
   - Check with `python opus.py`.
 - **Files:** `srs.py` (the protocol, stdlib only), `opus.py`, `tests/test_srs.py`.
+- **For Arma players:** `radio_app.py` is the first players' radio (step R3): one radio on one frequency, hold a key to talk, and everyone on the frequency plays on your speakers.
+
+  ```
+  python radio_app.py --srs 192.168.1.20 --name "VOODOO 21" --freq 40.4 --mod FM --ptt "caps lock"
+  ```
+
+  Type a new frequency (or `am`/`fm`) and Enter to retune. It doesn't follow the game yet; that's R4.
 - **Status:** untested against a real SRS server so far.
 
 ## Try it now, no mic, no Arma
