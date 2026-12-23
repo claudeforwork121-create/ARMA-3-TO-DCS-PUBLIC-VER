@@ -7,5 +7,7 @@
 | `ops_graphics.json` | Kill box, holding points, IPs and TRPs | `tools/ops_graphics.py` |
 | `landmarks_template.csv` | Template for calibration landmarks; copy it to `landmarks.csv` | by hand |
 | `red_distances.json` | Danger-close distances per weapon | by hand |
+| `scenery_map.json` | DCS scenery type → Arma model, for `tools/scenery_to_tb.py` (matching map). Starter entries only: **VERIFY** the model paths | by hand |
+| `tak.example.json` | **Optional TAK feed** (added 23 Dec 2026). Copy to `tak.json` next to `transform.json` to send the DCS aircraft and the JTAC's laser, IR, strobe and smoke to TAK as Cursor-on-Target. `target`: `udp:239.2.3.1:6969` (ATAK/WinTAK on the same network, no server needed) or `tcp:<server>:8087` (a TAK server's plain CoT input; **VERIFY** the port). No `tak.json` = feed off. The bridge's start message says whether it's on | by hand |
 
 The Python tools, the Rust extension and the SQF all read the same files. Copy `transform.json` and `weapon_map.json` into a mission's `bridge\` folder (the installer does this for `@long_haul`).

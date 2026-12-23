@@ -312,9 +312,9 @@ local function abAfterNextFrame()
   local agl = LoGetAltitudeAboveGroundLevel and LoGetAltitudeAboveGroundLevel() or 0
   AB.seq = AB.seq + 1
   send(string.format(
-    '{"t":"jet","seq":%d,"ts":%s,"lat":%s,"lon":%s,"agl":%s,"hdg":%s,"pitch":%s,"bank":%s,"vel":[%s,%s,%s],"gear":%s,"flaps":%s,"ab":0%s}',
+    '{"t":"jet","seq":%d,"ts":%s,"lat":%s,"lon":%s,"agl":%s,"hdg":%s,"pitch":%s,"bank":%s,"vel":[%s,%s,%s],"gear":%s,"flaps":%s,"alt":%s,"ab":0%s}',
     AB.seq, f(t, 3), f(me.LatLongAlt.Lat, 7), f(me.LatLongAlt.Long, 7), f(agl, 2),
-    f(me.Heading, 5), f(me.Pitch, 5), f(me.Bank, 5), f(v.x, 2), f(v.z, 2), f(v.y, 2), f(gear, 2), f(flaps, 2),
+    f(me.Heading, 5), f(me.Pitch, 5), f(me.Bank, 5), f(v.x, 2), f(v.z, 2), f(v.y, 2), f(gear, 2), f(flaps, 2), f(me.LatLongAlt.Alt or 0, 1),
     turretFields(me) .. sightFields(me)))
   AB.jets = AB.jets + 1
   if AB.jets == 1 then note("first update sent (" .. tostring(me.Name) .. ")") end

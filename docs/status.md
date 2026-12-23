@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-19. **Nothing has run inside Arma 3 or DCS yet.** Everything below is tested as far as it can be without the games. The rest waits for the first night (`first-boot.md`).
+Last updated 2026-12-23. **Nothing has run inside Arma 3 or DCS yet.** Everything below is tested as far as it can be without the games. The rest waits for the first night (`first-boot.md`).
 
 ## Components
 
@@ -25,6 +25,13 @@ Last updated 2026-12-19. **Nothing has run inside Arma 3 or DCS yet.** Everythin
 | Both aircraft in every test (`docs/test-matrix.md`); every failure point catalogued (`docs/failure-points.md`); log bundle (`tools/bridge_bundle.ps1`); SQF-VM build pinned for CI (`dev/build_sqfvm.sh`) | Offline suites pass; SQF parse check over every bridge, first-night and Phase 0 script | `docs/`, `tools/`, `dev/` |
 | Edge cases: stale calibration, pause / restart / airframe change, big fights, link loss, setup checks (`tools/bridge_doctor.ps1`) | Rust, Lua, SQF parse; doctor run against a fake DCS folder | `core/`, `dcs/`, `arma/bridge/`, `tools/` |
 | Arma ground units mirrored on the DCS pod, steered smoothly | Rust, Lua (and a simulated DCS run: within 1 m) and SQF-VM tested | `bridge_init.sqf`, `bridge_vis.sqf`, `bridge_ms.lua` |
+| **Copying the rival setup (23 Dec 2026):** | | [design/radio-srs.md](design/radio-srs.md), [design/matching-map.md](design/matching-map.md) |
+| SRS radio protocol client (radio step R1) and a probe tool | Rust tested: the protocol's own hex example, noise, and a fake server where two clients hear each other on 40.400 FM. Not yet run against a real SRS server | `core/src/srs.rs`, `core/examples/srs_probe.rs` |
+| TAK feed (Cursor-on-Target): the DCS aircraft, other player aircraft, and the JTAC's laser, IR, strobe and smoke | Rust tested over UDP and TCP; off unless `tak.json` exists. Not yet seen on a real ATAK/WinTAK | `core/src/cot.rs`, `extension/`, `config/tak.example.json` |
+| Matching map: DCS terrain dump (heights, surface, control points, scenery) and scenery → Terrain Builder | Lua tested against a fake DCS; Python tested; control points load in `calibrate.py` | `dcs/Scripts/Hooks/ArmaBridgeTerrainDump.lua`, `dcs/terrain_dump_ms.lua`, `tools/scenery_to_tb.py` |
+| Ride-along helicopters (H1): boardable shadow, locked pilot seat, doors shut in the air, landing on Arma ground, AI lands it if DCS goes quiet, lost in Arma when lost in DCS | SQF-VM tested (states), full stack test passes | `bridge_init.sqf` |
+| Laser safety-zone warning (JP 3-09.3: 10 deg either side of the target-to-designator line) to the DCS pilot and the designator | SQF-VM tested (zone maths) | `bridge_init.sqf` |
+| Server telemetry: the DCS server's mission script sends the pilot's aircraft (no Export.lua for the pilot) and every other blue player aircraft | Lua and Rust tested; off by default (`server_telemetry`), other aircraft on | `bridge_ms.lua`, `core/src/messages.rs` |
 
 ## Open questions settled from source (2026-12-19)
 
@@ -54,7 +61,16 @@ These were marked VERIFY. Each was checked against the mod's own source or the A
 | Is the scripted IR strobe visible on NVGs? | Phase 0 Test 8 (DCS pilot) |
 | Do RHS bombs dropped by AI follow an ACE laser spot? | AI CAS Phase 0 tests 9–14 (`design/ai-cas-pilot.md` §11) |
 | White-hot vs black-hot look in the pod (modes 2 and 7) | AI CAS first run, pod view |
-| Can Piper's voice go into ACRE2? | Voice first run |
+| Can Piper's voice go into ACRE2? (only until the voice service joins SRS, `design/radio-srs.md` step R2) | Voice first run |
+| Does `srs_probe` join a real SRS server and hear the DCS pilot? | `cargo run --example srs_probe -- <server> PROBE 40.4 FM` with SRS running |
+| Do the DCS aircraft and the JTAC's marks show on ATAK/WinTAK? | `tak.json` with `udp:239.2.3.1:6969`, a phone or PC with ATAK/WinTAK on the same network |
+| Does the terrain dump run in DCS, and do roads and scenery come out right? | A 2 km box with `step = 20` first (`design/matching-map.md`) |
+| Server telemetry: bank sign matches Export.lua; nose gear is draw argument 0 | Fly with both running once and compare the `[BRG]` jet lines |
+| Ride-along: doors lock in the air (`lockCargo`), the GetOut catch, the AI lands it (`land "LAND"`), RHS MELB class names | Phase 0 Test 15 (`design/radio-srs.md` H0); then as a client on a dedicated server for jitter |
+| Do the DCS pilot and an Arma player talk over SRS with the stock SRS client in EAM mode? | `design/radio-srs.md` step R0, first night with the pilot |
+| Does a passenger stay seated and see no jitter in a server-moved helicopter at 0–80 kt? | Phase 0 Test 15 (`design/radio-srs.md` H0) |
+| DCS type names of the AH-6J/MH-6J mod; does the mod run on the current DCS version? | Mission Editor, before buying or installing anything for it |
+| RHS MELB MH-6M / AH-6M class names | Self-test or config viewer |
 | What BCE already does for AI aircraft | First session with BCE loaded |
 | Which drone models the modset has (RKSL MQ-9 for the top tier) | Self-test |
 | Do the RHS templates load cleanly in Antistasi with CUP loaded? | First campaign session |

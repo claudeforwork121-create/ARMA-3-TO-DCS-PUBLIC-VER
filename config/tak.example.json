@@ -1,0 +1,7 @@
+{
+  "target": "udp:239.2.3.1:6969",
+  "uid_prefix": "armabridge",
+  "air_hz": 1,
+  "air_stale_s": 15,
+  "mark_stale_s": 30
+}

@@ -51,7 +51,7 @@ impl Crew {
         }
         let leading = self.lead == Some(from);
         match msg {
-            DcsMsg::Jet { seq, ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, ab, mut gaz, mut gel, mut taz, mut tel, mut las } => {
+            DcsMsg::Jet { seq, ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, ab, mut gaz, mut gel, mut taz, mut tel, mut las, alt } => {
                 if let (Some(a), Some(e)) = (gaz, gel) {
                     self.turret = Some((a, e, now));
                 }
@@ -71,7 +71,7 @@ impl Crew {
                         (taz, tel, las) = (Some(a), Some(e), l);
                     }
                 }
-                Verdict::Forward(DcsMsg::Jet { seq, ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, ab, gaz, gel, taz, tel, las })
+                Verdict::Forward(DcsMsg::Jet { seq, ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, ab, gaz, gel, taz, tel, las, alt })
             }
             m if leading => Verdict::Forward(m),
             _ => Verdict::Held,

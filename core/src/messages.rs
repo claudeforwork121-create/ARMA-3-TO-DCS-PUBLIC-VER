@@ -57,6 +57,9 @@ pub enum DcsMsg {
         tel: Option<f64>,
         #[serde(default)]
         las: bool,
+        /// Altitude above sea level, metres (for the TAK feed). Older Export.lua leaves it out.
+        #[serde(default)]
+        alt: Option<f64>,
     },
     Wshot { seq: u64, ts: f64, id: u64, #[serde(rename = "type")] wtype: String, #[serde(default)] cat: String, lat: f64, lon: f64, #[serde(default)] agl: f64 },
     Wpos { seq: u64, ts: f64, id: u64, lat: f64, lon: f64, agl: f64, #[serde(default = "zero3")] vel: [f64; 3] },
@@ -73,6 +76,11 @@ pub enum DcsMsg {
     Mission { seq: u64, ts: f64, #[serde(default)] map: String, #[serde(default)] up: f64, #[serde(default)] lag: f64 },
     /// From the mission script: DCS's own buildings near the aircraft, [lat, lon, height m] each.
     Bldg { seq: u64, ts: f64, #[serde(default)] pts: Vec<[f64; 3]> },
+    /// From the mission script (server telemetry): another player aircraft on the DCS server,
+    /// not the one Arma draws. `uid` DCS unit id, `cs` player or group name, `af` DCS type,
+    /// `alt` sea level m, `hdg` radians true, `vel` [north, east, up] m/s. Goes to TAK and to Arma's log.
+    Air { seq: u64, ts: f64, uid: u64, #[serde(default)] cs: String, #[serde(default)] af: String, lat: f64, lon: f64,
+          #[serde(default)] alt: f64, #[serde(default)] hdg: f64, #[serde(default = "zero3")] vel: [f64; 3] },
 }
 
 impl DcsMsg {
@@ -87,7 +95,8 @@ impl DcsMsg {
             | DcsMsg::Jetdead { seq, .. }
             | DcsMsg::Cm { seq, .. }
             | DcsMsg::Mission { seq, .. }
-            | DcsMsg::Bldg { seq, .. } => *seq,
+            | DcsMsg::Bldg { seq, .. }
+            | DcsMsg::Air { seq, .. } => *seq,
         }
     }
     pub fn ts(&self) -> f64 {
@@ -101,7 +110,8 @@ impl DcsMsg {
             | DcsMsg::Jetdead { ts, .. }
             | DcsMsg::Cm { ts, .. }
             | DcsMsg::Mission { ts, .. }
-            | DcsMsg::Bldg { ts, .. } => *ts,
+            | DcsMsg::Bldg { ts, .. }
+            | DcsMsg::Air { ts, .. } => *ts,
         }
     }
     pub fn parse(bytes: &[u8]) -> Result<Self, String> {
@@ -173,6 +183,10 @@ impl DcsMsg {
                 }
                 Ok(())
             }
+            DcsMsg::Air { ts, lat, lon, alt, hdg, vel, .. } => {
+                ll(*lat, *lon)?;
+                fin(&[*ts, *alt, *hdg, vel[0], vel[1], vel[2]])
+            }
         }
     }
 }
@@ -230,7 +244,7 @@ fn rot_vel(tf: &Transform, lat: f64, lon: f64, v: [f64; 3]) -> [f64; 3] {
 pub fn to_sqf(msg: &DcsMsg, tf: &Transform, wm: &WeaponMap) -> (&'static str, String) {
     match msg {
         DcsMsg::Hello { ver, pilot, airframe, map, dver, cal, .. } => ("hello", format!("[{},{},{},{},{},{}]", q(ver), q(pilot), q(airframe), q(map), q(dver), q(cal))),
-        DcsMsg::Jet { seq, ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, ab, gaz, gel, taz, tel, las } => {
+        DcsMsg::Jet { seq, ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, ab, gaz, gel, taz, tel, las, .. } => {
             let (x, y) = tf.dcs_to_arma(*lat, *lon);
             let h = tf.heading_dcs_to_arma(*lat, *lon, hdg.to_degrees());
             let v = rot_vel(tf, *lat, *lon, *vel);
@@ -294,6 +308,12 @@ pub fn to_sqf(msg: &DcsMsg, tf: &Transform, wm: &WeaponMap) -> (&'static str, St
                 })
                 .collect();
             ("bldg", format!("[{}]", items.join(",")))
+        }
+        DcsMsg::Air { uid, cs, af, lat, lon, alt, hdg, vel, .. } => {
+            let (x, y) = tf.dcs_to_arma(*lat, *lon);
+            let h = tf.heading_dcs_to_arma(*lat, *lon, hdg.to_degrees());
+            let v = rot_vel(tf, *lat, *lon, *vel);
+            ("air", format!("[{},{},{},{:.1},{:.1},{:.1},{:.1},[{:.1},{:.1},{:.1}]]", uid, q(cs), q(af), x, y, alt, h, v[0], v[1], v[2]))
         }
     }
 }
@@ -551,4 +571,16 @@ mod tests {
         assert!((north - 10.0).abs() < 0.5, "{w}");
         assert!((v["llon"].as_f64().unwrap() - v["lon"].as_f64().unwrap()).abs() < 1e-5, "{w}");
     }
+
+    #[test]
+    fn other_aircraft_on_the_server() {
+        let m = DcsMsg::parse(br#"{"t":"air","seq":9,"ts":3,"uid":16777472,"cs":"VIPER 21","af":"F-16C_50","lat":41.98,"lon":44.11,"alt":4500,"hdg":1.57,"vel":[0,200,0]}"#).unwrap();
+        assert_eq!(m.stream(), 1, "from the mission script");
+        let (f, d) = to_sqf(&m, &tf(), &wm());
+        assert_eq!(f, "air");
+        assert!(d.starts_with("[16777472,\"VIPER 21\",\"F-16C_50\","), "{d}");
+        assert!(DcsMsg::parse(br#"{"t":"air","seq":1,"ts":1,"uid":1,"lat":95,"lon":44}"#).is_err());
+        assert!(DcsMsg::parse(br#"{"t":"air","seq":1,"ts":1,"lat":41,"lon":44}"#).is_err(), "uid is required");
+    }
+
 }
