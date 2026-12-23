@@ -20,6 +20,11 @@ pull_up.wav, fire_left.wav, fire_right.wav, bingo.wav in --betty-dir (default %L
 Link to Arma (design section 9): the service sends JSON to UDP 127.0.0.1:49510 (the bridge
 extension's AI CAS port) and listens on UDP 127.0.0.1:49511 for events {"t":"cas_event","ev":...}.
 The extension side is extension/src/cas.rs; the Arma side is arma/ai_cas/.
+
+On the radio net (SRS, docs/design/radio-srs.md step R2): --srs <host[:port]> --srs-freq <MHz>
+[--srs-mod AM|FM] [--srs-password <EAM blue password>]. He then talks on that frequency instead of
+your speakers, and hears you there: anything keyed on it goes to Whisper, so you talk to him with
+your normal SRS push-to-talk. Needs libopus (see opus.py). --ptt none turns the keyboard PTT off.
 """
 import argparse
 import json
@@ -63,6 +68,7 @@ class Output:
         self.rng = random.Random()
         self.radio = None
         self.v = None
+        self.srs = None            # srs.SRSRadio: when set, he talks on the radio net, not the speakers
         if voice and fx:
             try:
                 import radio_fx  # noqa: WPS433 (needs numpy + scipy)
@@ -118,7 +124,11 @@ class Output:
                 if self.variety:
                     t = lines.humanize(t, s, self.rng)
                 import radio_fx  # noqa: WPS433
-                radio_fx.play(self.radio.render(t, s, ctx), self.radio.sr)
+                audio = self.radio.render(t, s, ctx)
+                if self.srs:
+                    self.srs.speak(audio, self.radio.sr)
+                else:
+                    radio_fx.play(audio, self.radio.sr)
                 return
             if not self.piper:
                 return
@@ -131,8 +141,11 @@ class Output:
             with wave.open(wav) as w:
                 data = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
                 rate = w.getframerate()
-            sd.play(radio_filter(data, rate), rate)
-            sd.wait()
+            if self.srs:
+                self.srs.speak(radio_filter(data, rate) / 32768.0, rate)
+            else:
+                sd.play(radio_filter(data, rate), rate)
+                sd.wait()
         except Exception as e:  # keep the session alive if TTS fails
             print(f"  (TTS failed: {e})")
 
@@ -223,7 +236,7 @@ def main():
     ap.add_argument("--callsign", default="Hog 11")
     ap.add_argument("--jtac", default="Anvil")
     ap.add_argument("--mistakes", type=int, default=1, choices=[0, 1, 2, 3])
-    ap.add_argument("--ptt", default="caps lock", help="push-to-talk key (live mode)")
+    ap.add_argument("--ptt", default="caps lock", help="push-to-talk key (live mode); none = off (e.g. on SRS)")
     ap.add_argument("--model", default="small.en", help="Whisper model (live mode)")
     ap.add_argument("--piper", help="path to piper.exe")
     ap.add_argument("--voice", help="the pilot's Piper .onnx voice (en_US-joe-medium)")
@@ -237,7 +250,14 @@ def main():
     ap.add_argument("--coach", type=int, default=1, choices=[0, 1, 2],
                     help="0 off, 1 hints after you fumble (default), 2 hints every time")
     ap.add_argument("--isr-callsign", default="Overlord")
+    ap.add_argument("--srs", help="SRS server host[:port]: talk and listen on the radio net (radio step R2)")
+    ap.add_argument("--srs-freq", type=float, help="the CAS net in MHz, e.g. 251.0 or 40.4")
+    ap.add_argument("--srs-mod", default="AM", choices=["AM", "FM"])
+    ap.add_argument("--srs-password", help="SRS External AWACS Mode password for blue (if the server needs one)")
+    ap.add_argument("--srs-listen", default="on", choices=["on", "off"], help="send what he hears on the net to Whisper (default on)")
     a = ap.parse_args()
+    if a.srs and not a.srs_freq:
+        ap.error("--srs needs --srs-freq")
 
     q = queue.Queue()
     out = Output(a.piper, a.voice, a.log, betty_voice=a.betty_voice, betty_dir=a.betty_dir,
@@ -245,6 +265,8 @@ def main():
     pilot = brain.Pilot(a.callsign, a.jtac, a.mistakes, coaching=a.coach, variety=True,
                         swearing=a.swearing == "on")
     out.pilot = None if a.isr else pilot
+    if a.srs:
+        start_srs(a, out, q)
     fake = FakeArma(q) if a.fake_arma else None
     if fake:
         orig = out.run
@@ -272,7 +294,7 @@ def main():
             q.put(("quit", None, None, None))
         threading.Thread(target=reader, daemon=True).start()
         print("Type JTAC calls (Ctrl+Z / Ctrl+D to quit).")
-    else:
+    elif a.ptt != "none":
         threading.Thread(target=live_ptt_safe, args=(a, q), daemon=True).start()
         print(f"Hold [{a.ptt}] to talk.")
 
@@ -326,13 +348,65 @@ def live_ptt_safe(a, q):
             time.sleep(5)
 
 
+_whisper = {}
+_whisper_lock = threading.Lock()
+
+
+def whisper(a):
+    """one Whisper model for both the keyboard PTT and the radio net"""
+    with _whisper_lock:
+        if "m" not in _whisper:
+            from faster_whisper import WhisperModel
+            _whisper["m"] = WhisperModel(a.model, device="cpu", compute_type="int8")
+        return _whisper["m"]
+
+
+def transcribe(a, audio):
+    import numpy as np
+    t0 = time.time()
+    segs, _ = whisper(a).transcribe(np.asarray(audio, dtype="float32"), language="en", initial_prompt=WHISPER_PROMPT,
+                                    beam_size=5, vad_filter=True)
+    text = " ".join(s.text for s in segs).strip()
+    print(f"  (whisper {time.time() - t0:.1f}s)")
+    return text
+
+
+def start_srs(a, out, q):
+    """Put him on the SRS net: his voice goes out on --srs-freq, and every transmission heard there goes
+    to Whisper (on its own thread, so a long transcription never holds up the radio)."""
+    import srs   # noqa: WPS433
+    host, _, port = a.srs.partition(":")
+    heard = queue.Queue()
+
+    def to_whisper():
+        while True:
+            audio = heard.get()
+            try:
+                text = transcribe(a, audio)
+            except Exception as e:
+                print(f"  (SRS: Whisper failed: {e})")
+                continue
+            if text:
+                q.put(("say", text, None, None))
+
+    name = a.isr_callsign if a.isr else a.callsign
+    try:
+        out.srs = srs.SRSRadio(host, int(port or srs.DEFAULT_PORT), name.upper(), a.srs_freq * 1e6, srs.MODULATIONS[a.srs_mod],
+                               eam_password=a.srs_password, on_transmission=heard.put if a.srs_listen == "on" else None)
+    except Exception as e:
+        print(f"  ERROR: couldn't join SRS at {a.srs} ({type(e).__name__}: {e}). He'll use the speakers instead.")
+        return
+    if a.srs_listen == "on":
+        threading.Thread(target=to_whisper, daemon=True).start()
+    print(f"On SRS {a.srs} as {name.upper()}, {a.srs_freq:.3f} {a.srs_mod}: key up on that frequency to talk to him.")
+
+
 def live_ptt(a, q):
     import keyboard
     import numpy as np
     import sounddevice as sd
-    from faster_whisper import WhisperModel
 
-    model = WhisperModel(a.model, device="cpu", compute_type="int8")
+    whisper(a)
     while True:
         keyboard.wait(a.ptt)
         frames = []
@@ -345,11 +419,7 @@ def live_ptt(a, q):
         audio = np.concatenate(frames)[:, 0]
         if len(audio) < SAMPLE_RATE * 0.3:
             continue
-        t0 = time.time()
-        segs, _ = model.transcribe(audio, language="en", initial_prompt=WHISPER_PROMPT,
-                                   beam_size=5, vad_filter=True)
-        text = " ".join(s.text for s in segs).strip()
-        print(f"  (whisper {time.time() - t0:.1f}s)")
+        text = transcribe(a, audio)
         if text:
             q.put(("say", text, None, None))
 
