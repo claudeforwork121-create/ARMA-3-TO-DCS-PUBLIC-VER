@@ -77,7 +77,11 @@ RED: Dict[str, int] = load_red()
 
 
 # Arma classes that mean "the bridge's aircraft or its munition" (edit if your proxy differs)
-BRIDGE_CLASSES = re.compile(r"Plane_CAS_01|Bo_|Missile_AGM|M_Mo_|R_|B_30mm|ArmaBridge|bridge", re.I)
+# The aircraft the bridge and the AI pilot fly in Arma (stand-ins and shadow jets, see
+# airframes in bridge_init.sqf). Matched against the killer's vehicle class only: an earlier
+# pattern had a bare "R_", which matched every "..._Soldier_F" and graded enemy rifle kills
+# as fratricide by the aircraft.
+BRIDGE_CLASSES = re.compile(r"Plane_CAS_01|Heli_Attack_01|RHS_A10|RHS_AH64|ArmaBridge", re.I)
 
 
 def classify(weapon: str) -> Tuple[str, int, str, int]:
@@ -267,7 +271,7 @@ def analyse(evs: List[Ev]) -> Dict:
         cat = k.kv.get("cat", "")
         if cat not in ("civilian", "friendly"):
             continue
-        by_air = bool(BRIDGE_CLASSES.search(k.kv.get("by", "")))
+        by_air = bool(BRIDGE_CLASSES.search(k.kv.get("by", "") + " " + k.kv.get("inst", "")))
         near = [a for a in attacks if 0 <= k.t - a.t <= 5 and d2(k.xy(), a.impact) <= 150]
         if by_air or near:
             frat.append(f"{cat} killed at t={k.t:.0f}s" + (f" near a {near[0].name} impact" if near else " by the aircraft"))

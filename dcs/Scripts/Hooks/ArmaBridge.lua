@@ -45,8 +45,14 @@ end
 function H.onSimulationStart()
   H.out = socket.udp(); H.out:settimeout(0)
   H.inp = socket.udp(); H.inp:settimeout(0)
-  H.inp:setsockname("*", PORT_IN)
-  log.write("ArmaBridge", log.INFO, "hook started")
+  local okb, err = H.inp:setsockname("*", PORT_IN)
+  if okb then
+    log.write("ArmaBridge", log.INFO, "hook started")
+  else
+    -- e.g. the mission script bound it first (direct mode): then that path receives instead
+    log.write("ArmaBridge", log.WARNING, "hook can't listen on " .. PORT_IN .. " (" .. tostring(err) .. "): Arma -> DCS goes through the mission script if it bound it, else nowhere")
+    H.inp:close(); H.inp = nil
+  end
 end
 
 function H.onSimulationStop()
@@ -56,7 +62,8 @@ function H.onSimulationStop()
   log.write("ArmaBridge", log.INFO, string.format("hook stopped: sent %d, received %d", H.sent, H.recv))
 end
 
-function H.onSimulationFrame()
+local frameErrors = 0
+local function frame()
   if not H.out then return end
   local now = DCS.getModelTime()
   if now < H.next then return end
@@ -70,13 +77,25 @@ function H.onSimulationFrame()
     end
   end
   -- 2. Arma -> mission
-  for _ = 1, 50 do
+  for _ = 1, (H.inp and 50 or 0) do
     local data = H.inp:receive()
     if not data then break end
-    local m = net.json2lua(data)
+    local okj, m = pcall(net.json2lua, data)
+    if not okj then m = nil end
     if type(m) == "table" then
       net.dostring_in("mission", string.format(PUSH, lua_literal(m)))
       H.recv = H.recv + 1
+    end
+  end
+end
+
+-- an error here would repeat every frame in dcs.log: logged first, then every 1000th
+function H.onSimulationFrame()
+  local ok, err = pcall(frame)
+  if not ok then
+    frameErrors = frameErrors + 1
+    if frameErrors == 1 or frameErrors % 1000 == 0 then
+      log.write("ArmaBridge", log.ERROR, "hook frame failed (" .. frameErrors .. " so far, still running): " .. tostring(err))
     end
   end
 end

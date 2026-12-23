@@ -18,4 +18,4 @@ Training material for a solo JTAC in modded Arma 3 (ACE3, TFAR) working with one
 
 ## What isn't here
 
-Volumes 1–4, the A-10 fact-check, kneeboard cards 1–8 and the drills app draw on manuals with distribution limits, so they stay in a private repo. The volumes above still point to them by number (for example "Volume 1 §1.1"). The same goes for danger-close distances: they're left out of these files and out of the code (see `config/red_distances.json` in the main README).
+Volumes 1–4, the A-10 fact-check, kneeboard cards 1–8 and the drills app draw on manuals with distribution limits, so they stay in a private repo. The volumes above still point to them by number (for example "Volume 1 §1.1"). The same goes for danger-close distances: they're left out of these files and out of the code (the scorer reads them from a private `config/red_distances.json`; without that file, as here, it treats every weapon as danger close inside 500 m).

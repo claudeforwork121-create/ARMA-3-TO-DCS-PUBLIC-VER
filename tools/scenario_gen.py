@@ -379,7 +379,7 @@ def write_cards(folder: str, S: Dict) -> None:
         "**Authentication (challenge → reply):** " + " · ".join(f"{k}→{v}" for k, v in S["auth"].items()),
     ]
 
-    jt = [f"# JTAC mission card", ""] + common + [
+    jt = ["# JTAC mission card", ""] + common + [
         "",
         "## Situation",
         "Intel is approximate: each target is somewhere in the keypad given (about 1.3 km square). Find it, fix it, then build the 9-line.",
@@ -404,7 +404,7 @@ def write_cards(folder: str, S: Dict) -> None:
         jt += ["", "**No aircraft this event.** Ground drills only."]
 
     dcs_wx = f"Date {y:04d}-{mo:02d}-{d:02d}, start {h:02d}:{mi:02d}; clouds {sky}; visibility {w['vis_km']} km; wind at ground {w['wind_dir']:03d}°/{w['wind_kt']} kt"
-    pl = [f"# Pilot mission card", ""] + common + [
+    pl = ["# Pilot mission card", ""] + common + [
         "",
         "## Set in the DCS mission editor before the event",
         f"- {dcs_wx}. Match it so the moon and light agree with Arma.",

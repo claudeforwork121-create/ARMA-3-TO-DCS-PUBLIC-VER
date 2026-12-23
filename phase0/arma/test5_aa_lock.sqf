@@ -27,9 +27,16 @@ if (!isNil "BT5_eh") then {
 };
 BT5_stop = false;
 if (isNil "BT5_hide")  then { BT5_hide = false };
-if (isNil "BT5_class") then { BT5_class = "O_Plane_CAS_02_dynamicLoadout_F" };
 
-BT5_R = 3000; BT5_V = 120; BT5_AGL = 400;
+// Run once per aircraft: BT5_heli = true flies the Apache stand-in low and slow (RHS AH-64D if
+// loaded, else the vanilla AH-99); false (default) the A-10 stand-in. Chosen fresh every run.
+// To try another class or circle: BT5_userClass / BT5_userR / BT5_userV / BT5_userAGL.
+if (isNil "BT5_heli") then { BT5_heli = false };
+BT5_class = if (!isNil "BT5_userClass") then { BT5_userClass } else { if (BT5_heli) then { (["RHS_AH64D", "B_Heli_Attack_01_dynamicLoadout_F"] select { isClass (configFile >> "CfgVehicles" >> _x) }) param [0, "B_Heli_Attack_01_dynamicLoadout_F"] } else { "O_Plane_CAS_02_dynamicLoadout_F" } };
+BT5_R   = missionNamespace getVariable ["BT5_userR",   [3000, 600] select BT5_heli];
+BT5_V   = missionNamespace getVariable ["BT5_userV",   [120, 35] select BT5_heli];
+BT5_AGL = missionNamespace getVariable ["BT5_userAGL", [400, 40] select BT5_heli];
+systemChat format ["Test 5: %1, circle %2 m at %3 m/s, %4 m up", BT5_class, BT5_R, BT5_V, BT5_AGL];
 BT5_center = getPosASL player;
 BT5_bank = atan ((BT5_V * BT5_V) / (BT5_R * 9.81));
 BT5_omegaDeg = (BT5_V / BT5_R) * 57.2958;

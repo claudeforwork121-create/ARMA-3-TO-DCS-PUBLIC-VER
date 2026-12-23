@@ -129,10 +129,14 @@ UDP, one JSON object per datagram, UTF-8, under 1,200 bytes. Every message has:
 | `t` | Rate | Fields |
 |---|---|---|
 | `hello` | 1 Hz | `ver`, `map`, `pilot`, `airframe` (e.g. `"A-10C_2"`) |
-| `jet` | 30 Hz | `lat`, `lon`, `agl`, `hdg`, `pitch`, `bank` (rad), `vel` [N,E,U] m/s, `gear` 0–1, `flaps` 0–1, `ab` 0/1 |
+| `jet` | 30 Hz | `lat`, `lon`, `agl`, `hdg`, `pitch`, `bank` (rad), `vel` [N,E,U] m/s, `gear` 0–1, `flaps` 0–1, `ab` 0/1; optional `gaz`, `gel`: turret gun angles in degrees from the nose (right, up positive), sent only for a calibrated turret airframe (AH-64D); optional `taz`, `tel`, `las`: sight (TADS) line of sight and laser firing |
+| `hello` extras | 1 Hz | `dver`: DCS version; `cal`: Apache calibration `ok` / `unchecked` / `stale` / `suspect` / `none` |
+| `cm` | on release | `flare`, `chaff`: how many were released since the last `cm` (Export.lua, from `LoGetSnares`) |
+| `mission` | 5 s | `map`: the loaded DCS map (mission script, `env.mission.theatre`); `up`: mission time (back to ~0 = restart); `lag`: how late DCS's scheduler ran (busy DCS) |
+| `bldg` | 20 s | `pts`: DCS's own buildings near the aircraft, `[lat, lon, height]` each, 20 per message |
 | `wshot` | event | `id`, `type` (DCS weapon type name), `cat` (bomb/missile/rocket), plus position fields |
 | `wpos` | 10 Hz per live weapon | `id`, `lat`, `lon`, `agl`, `vel` |
-| `wimp` | event | `id`, `type`, `lat`, `lon` (last known point before it disappeared) |
+| `wimp` | event | `id`, `type`, `lat`, `lon`, `agl`, `vel` (last known point, its height, and velocity there) |
 | `gun` | event | `on` true/false, `type` |
 | `jetdead` | event | `cause` |
 
@@ -152,7 +156,7 @@ Example:
 | `ir` / `iroff` | 5 Hz / event | `id`, `x`, `y` |
 | `strobe` / `strobeoff` | 1 Hz while on / event | `id`, `x`, `y` (the JTAC's own position), `mode` (`flash` default, or `steady`) |
 | `smoke` | event | `x`, `y`, `color` (green/red/white/orange/blue) |
-| `unit` | every 2–5 s per mirrored unit | `id`, `side` (blue/red), `kind` (`inf_team`, `apc`, `tank`, `truck`, `aaa`, `sam_manpads`…), `x`, `y`, `hdg` |
+| `unit` | 2 Hz per mirrored unit that moved or turned, else every 3 s | `id`, `side` (blue/red), `kind` (`inf_rifle`, `inf_mg`, `inf_at`, `sam_manpads`, `car`, `truck`, `apc`, `ifv`, `tank`…), `x`, `y`, `hdg`, `lx`/`ly` (where it will be in 1.5 s; converted to `llat`/`llon`) |
 | `unitgone` | event | `id`, `dead` true/false |
 | `static` | event | `id`, `kind` (`bldg_small`, `bldg_large`, `wall`…), `x`, `y`, `hdg` |
 | `hit` | event | `weapon` (Arma ammo class), `dmg` 0–1 |
@@ -195,7 +199,7 @@ Commands from Arma:
 | `ir` | `Spot.createInfraRed(jtacProxy, nil, point)` |
 | `strobe` | A blue infantry unit is spawned at the JTAC's point (the beam needs a source object there; respawned if he moves more than 10 m). Every 0.05 s a scheduler creates `Spot.createInfraRed(strobeUnit, nil, point 120 m straight up)` for the lit 0.15 s of each 1.5 s cycle and destroys it for the rest. Refreshed at 1 Hz; **dropped after 4 s without a refresh**. `strobeoff` → destroy spot and unit. Fallback geometry `strobe_geom = "ground"`: a dot 15 m away. **UNTESTED**: Phase 0 Test 8 |
 | `smoke` | `trigger.action.smoke(point, trigger.smokeColor.Green)` (and so on). DCS smoke lasts about 5 min |
-| `unit` | First time: `coalition.addGroup(country, Group.Category.GROUND, groupTable)`. After that: a new route to the latest point (smooth but lags) or respawn if it jumped more than 200 m |
+| `unit` | First time: `coalition.addGroup` (one unit per group), weapons hold, invisible to DCS AI, immortal. After that: at most every 0.4 s a route from where it is to the lead point at the speed that reaches it in 1.5 s (`Off Road`); stand still when within 1 m; re-spawn only if more than 40 m (80 m vehicle) off |
 | `unitgone` | `Unit.destroy()`, or `trigger.action.explosion` at its point if `dead` so it burns on the pod |
 | `static` | `coalition.addStaticObject(country, staticTable)` |
 | `hit` | `trigger.action.explosion(jetPoint, power)` scaled from `dmg` (tune so a MANPADS hit hurts and a ZU-23 burst damages a little) |
@@ -218,13 +222,20 @@ Commands from Arma:
 
 - `ExtensionCallback` handler routes to `bridge_fnc_onJet`, `bridge_fnc_onWeaponShot`, and so on.
 - Jet: store the newest state and `remoteExec` it to all clients at ~20 Hz (send only the newest; drop stale).
-- Impacts: `createVehicle` the mapped Arma ammo at transformed x,y about 5 m above ground with `setVelocity [0,0,-50]`. Created on the server, so damage and ACE fragmentation are authoritative and everyone sees the same thing.
+- Impacts: `bridge_strike.sqf` follows the weapon's last line of flight through the Arma world and sets the mapped ammo off at the first surface it meets. Created on the server, so damage and ACE fragmentation are authoritative and everyone sees the same thing.
 - Gun: on `gun on`, take the jet's position and nose direction, find the aim point on Arma ground (`terrainIntersectAtASL` / `lineIntersectsSurfaces`), and spawn the mapped 30 mm ammo there at a reduced rate (e.g. 1 in 5 rounds, about 13 per second) with small random spread. Clients add tracer and sound locally. Tune the spread against the GAU-8 data in your fact-check (5 mil diameter, 80% circle).
+- Turret gun (AH-64D M230): the barrel follows the gunner, not the nose. `ArmaBridgeExport.lua` reads the turret's angles from the helicopter's external model (`LoGetAircraftDrawArgumentValue`, export environment only) and adds them to `jet` as `gaz`/`gel`. Arma builds the barrel line from the airframe's attitude plus those angles, flies each round along it with gravity and the Arma ammo's own drag (`bridge_fnc_gunPath`, 805 m/s M789), and hands the impact to `bridge_strike.sqf`. DCS raises the barrel above the sight line to allow for drop, so following the barrel (not a straight sight line) lands where the gunner aimed. With no turret angles in the last 0.5 s, rounds are logged (`GUN_NO_AIM`), not placed. The model value numbers come from a one-time calibration log (header of `ArmaBridgeExport.lua`).
+- Weapons in flight (`bridge_vis.sqf`): `wshot` carries the mapped Arma ammo; the server relays `wshot`/`wpos`/`wimp` to every screen, which draws the ammo's model along DCS's track (carried forward per frame), with glow and smoke trail while its motor burns. Launch, flight and gun sounds are played locally, late by distance / 343 m/s.
+- Hits on the DCS aircraft: HitPart on the shadow (added on every machine, since it fires on the shooter's) gives where on the airframe a round struck; DCS sets off an explosion at that spot on the real aircraft, sized by the Arma round's `hit` or warhead's `indirectHit` (`hit` message `off`, `kind`, `hit`, `ind`, `exp`). `IncomingMissile` on the shadow sends `mwarn` (clock direction). DCS `cm` releases become Arma flares and chaff at the shadow.
+- DCS laser: `jet` sight angles + laser state → Arma follows the line of sight to the first surface and places a `LaserTargetW` (and an ACE laser) on `dcs_laser_code`.
+- Two crew: the extension keeps a seq tracker per Export.lua sender and lets one seat lead (`bridge_core::crew`); the other seat's turret and sight angles fill in. Lead passes after 2 s of silence.
+- Stand-in smoothing: update age from DCS time stamps (`bridge_fnc_clockFit`), height re-sampled on Arma's ground at the predicted point, attitude eased (`bridge_fnc_smoothAxes`).
+- Buildings: Arma buildings near the aircraft → `static` → placed in DCS where DCS has no scenery; DCS scenery near the aircraft → `bldg` → Arma logs the ones it lacks.
 - Outbound collectors (run on a 0.2 s loop):
   - Laser: for each player with `laserTarget` not null, send `laser` with its position and the ACE laser code if ACE is loaded.
   - IR pointer: for players with `isIRLaserOn`, cast a ray from the weapon along its direction (`lineIntersectsSurfaces`) and send `ir` at the hit point.
   - Smoke: `Fired` event handler on players; when the ammo is a smoke class, wait until the grenade stops, then send `smoke` with the color from the class name.
-  - Units: every 3 s send one `unit` per vehicle and one per infantry *fireteam* (group centre), not per soldier.
+  - Units: every soldier and vehicle within 5 km of the aircraft (nearest 200), one `unit` each, twice a second when it moved (one per fireteam was too coarse for the pod).
   - Statics: when the JTAC starts an attack (ACE action or addAction "Begin talk-on"), collect buildings and walls within 1.5 km of his laser or cursor and send up to ~40 `static` messages.
 
 ### 7.3 Client SQF (proxy jet)

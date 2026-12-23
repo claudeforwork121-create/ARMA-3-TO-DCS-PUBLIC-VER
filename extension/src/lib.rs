@@ -3,8 +3,10 @@
 //! SQF (server):
 //!   "bridge" callExtension ["init", [<mission dir>, 49500, "127.0.0.1", 49501]]
 //!        loads <mission dir>/bridge/transform.json and weapon_map.json, starts the UDP thread
+//!        (called again for a new mission: the old link is stopped and started fresh)
 //!   "bridge" callExtension ["send", [<json>]]   Arma -> DCS (x,y in Arma metres)
-//!   "bridge" callExtension ["stats", []]        "[received,bad,stale,forwarded,sent,send_errors,fallback_weapons]"
+//!   "bridge" callExtension ["stats", []]        "[received,bad,stale,forwarded,sent,send_errors,fallback_weapons,held,unheard]"
+//!   "bridge" callExtension ["alive", []]        about once a second; 5 s without it and messages stop queueing for Arma
 //!   "bridge" callExtension ["unmapped", []]     DCS weapon names that used the fallback
 //!   "bridge" callExtension ["stop", []]
 //!
@@ -17,7 +19,7 @@
 //! cas_cmd | isr_task, data = SQF array of [key, value] pairs (nested keys joined with '.').
 //!
 //! DCS messages arrive as ExtensionCallback events: name "bridge", function = message
-//! type (jet, wshot, wpos, wimp, gun, hello, jetdead), data = SQF array (see
+//! type (jet, wshot, wpos, wimp, gun, hello, jetdead, cm, mission, bldg), data = SQF array (see
 //! bridge_core::messages::to_sqf).
 
 pub mod cas;
@@ -32,6 +34,18 @@ use std::sync::Mutex;
 static BRIDGE: Mutex<Option<net::Bridge>> = Mutex::new(None);
 static CAS: Mutex<Option<cas::CasLink>> = Mutex::new(None);
 
+/// A panic must never reach Arma: across the extension's C entry point it aborts the game.
+/// Each command runs inside this, so a bug becomes an "error: ..." answer the SQF logs.
+fn guarded(what: &str, f: impl FnOnce() -> String) -> String {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(s) => s,
+        Err(e) => {
+            let why = e.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| e.downcast_ref::<String>().cloned()).unwrap_or_default();
+            format!("error: internal fault in {what} ({why}); please send the RPT")
+        }
+    }
+}
+
 #[arma]
 fn init() -> Extension {
     Extension::build()
@@ -39,6 +53,7 @@ fn init() -> Extension {
         .command("init", start)
         .command("send", send)
         .command("stats", stats)
+        .command("alive", alive)
         .command("unmapped", unmapped)
         .command("stop", stop)
         .command("cas_start", cas_start)
@@ -49,17 +64,25 @@ fn init() -> Extension {
 }
 
 fn version() -> String {
+    guarded("version", version_inner)
+}
+
+fn version_inner() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
 fn start(ctx: Context, dir: String, listen: u16, dcs_host: String, dcs_port: u16) -> String {
+    guarded("start", move || start_inner(ctx, dir, listen, dcs_host, dcs_port))
+}
+
+fn start_inner(ctx: Context, dir: String, listen: u16, dcs_host: String, dcs_port: u16) -> String {
     let mut g = match BRIDGE.lock() {
         Ok(g) => g,
         Err(_) => return "error: lock poisoned".into(),
     };
-    if g.is_some() {
-        return "already running".into();
-    }
+    // a new mission in the same Arma session: drop the old link (waits for its thread, frees
+    // the port) and start again, so this mission's transform.json and weapon_map.json are used
+    let restarted = g.take().is_some();
     let base = config_dir(&dir);
     let tf = match Transform::load(base.join("transform.json")) {
         Ok(t) => t,
@@ -79,20 +102,47 @@ fn start(ctx: Context, dir: String, listen: u16, dcs_host: String, dcs_port: u16
         Ok(b) => {
             let port = b.local_port;
             *g = Some(b);
-            format!("ok: listening on udp {port}, sending to {dcs}")
+            format!("ok: listening on udp {port}, sending to {dcs}{}", if restarted { " (restarted for this mission)" } else { "" })
         }
         Err(e) => format!("error: {e}"),
     }
 }
 
 fn send(json: String) -> String {
+    guarded("send", move || send_inner(json))
+}
+
+fn send_inner(json: String) -> String {
     match BRIDGE.lock() {
         Ok(g) => g.as_ref().map(|b| b.send(&json)).unwrap_or_else(|| "error: not running".into()),
         Err(_) => "error: lock poisoned".into(),
     }
 }
 
+/// Arma's scripts call this about once a second; after 5 s without it the DLL stops queueing
+/// messages for Arma (loading screen, menu, long stall) and counts them in stats as "unheard".
+fn alive() -> String {
+    guarded("alive", alive_inner)
+}
+
+fn alive_inner() -> String {
+    match BRIDGE.lock() {
+        Ok(g) => match g.as_ref() {
+            Some(b) => {
+                b.alive();
+                "ok".into()
+            }
+            None => "error: not running".into(),
+        },
+        Err(_) => "error: lock poisoned".into(),
+    }
+}
+
 fn stats() -> String {
+    guarded("stats", stats_inner)
+}
+
+fn stats_inner() -> String {
     match BRIDGE.lock() {
         Ok(g) => g.as_ref().map(|b| b.stats.sqf()).unwrap_or_else(|| "[]".into()),
         Err(_) => "[]".into(),
@@ -100,6 +150,10 @@ fn stats() -> String {
 }
 
 fn unmapped() -> String {
+    guarded("unmapped", unmapped_inner)
+}
+
+fn unmapped_inner() -> String {
     match BRIDGE.lock() {
         Ok(g) => g.as_ref().map(|b| b.unmapped().join(",")).unwrap_or_default(),
         Err(_) => String::new(),
@@ -107,6 +161,10 @@ fn unmapped() -> String {
 }
 
 fn stop() -> String {
+    guarded("stop", stop_inner)
+}
+
+fn stop_inner() -> String {
     match BRIDGE.lock() {
         Ok(mut g) => {
             if let Some(b) = g.take() {
@@ -119,13 +177,15 @@ fn stop() -> String {
 }
 
 fn cas_start(ctx: Context, listen: u16, voice_port: u16) -> String {
+    guarded("cas_start", move || cas_start_inner(ctx, listen, voice_port))
+}
+
+fn cas_start_inner(ctx: Context, listen: u16, voice_port: u16) -> String {
     let mut g = match CAS.lock() {
         Ok(g) => g,
         Err(_) => return "error: lock poisoned".into(),
     };
-    if g.is_some() {
-        return "already running".into();
-    }
+    let restarted = g.take().is_some();   // new mission: start again, see start_inner
     let voice = std::net::SocketAddr::from(([127, 0, 0, 1], voice_port));
     match cas::CasLink::start(listen, voice, move |f, d| {
         let _ = ctx.callback_data("cas", &f, d);
@@ -133,13 +193,17 @@ fn cas_start(ctx: Context, listen: u16, voice_port: u16) -> String {
         Ok(l) => {
             let port = l.local_port;
             *g = Some(l);
-            format!("ok: AI CAS link on udp {port}, events to {voice}")
+            format!("ok: AI CAS link on udp {port}, events to {voice}{}", if restarted { " (restarted for this mission)" } else { "" })
         }
         Err(e) => format!("error: {e} (is another Arma or a test already using udp {listen}?)"),
     }
 }
 
 fn cas_send(json: String) -> String {
+    guarded("cas_send", move || cas_send_inner(json))
+}
+
+fn cas_send_inner(json: String) -> String {
     match CAS.lock() {
         Ok(g) => g.as_ref().map(|l| l.send(&json)).unwrap_or_else(|| "error: not running".into()),
         Err(_) => "error: lock poisoned".into(),
@@ -147,6 +211,10 @@ fn cas_send(json: String) -> String {
 }
 
 fn cas_stats() -> String {
+    guarded("cas_stats", cas_stats_inner)
+}
+
+fn cas_stats_inner() -> String {
     match CAS.lock() {
         Ok(g) => g.as_ref().map(|l| l.stats_sqf()).unwrap_or_else(|| "[]".into()),
         Err(_) => "[]".into(),
@@ -154,6 +222,10 @@ fn cas_stats() -> String {
 }
 
 fn cas_stop() -> String {
+    guarded("cas_stop", cas_stop_inner)
+}
+
+fn cas_stop_inner() -> String {
     match CAS.lock() {
         Ok(mut g) => {
             if let Some(l) = g.take() {
@@ -192,5 +264,15 @@ mod config_tests {
         std::fs::write(mission.join("bridge").join("transform.json"), "{}").unwrap();
         assert_eq!(super::config_dir(mission.to_str().unwrap()), mission.join("bridge"));
         let _ = std::fs::remove_dir_all(&t);
+    }
+}
+
+#[cfg(test)]
+mod guard_tests {
+    #[test]
+    fn a_panic_becomes_an_error_answer() {
+        let out = super::guarded("send", || panic!("boom"));
+        assert!(out.starts_with("error: internal fault in send (boom)"), "{out}");
+        assert_eq!(super::guarded("stats", || "[1]".to_string()), "[1]");
     }
 }

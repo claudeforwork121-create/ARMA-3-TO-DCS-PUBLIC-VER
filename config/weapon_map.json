@@ -1,7 +1,7 @@
 {
+  "_note_red": "Danger-close distances are kept out of the public repo. Add red_m per entry in your private copy if you want them logged.",
   "_note": "DCS type name -> Arma ammo class (design doc section 8, Volume 4). Keys: case-insensitive, '-' ' ' '.' = '_', trailing * = prefix. 'arma' may list candidates split by '|': in game the first that exists wins, and a magazine name stands in for its ammo. Order: RHS USAF first, vanilla Jets/A-164 stand-in second. Confirmed names, or kw:<text> = search the loaded mods' CfgAmmo by name; nothing found = fallback + AMMO_MISSING log. Fill the rest from the Volume 4 dump script once the PC is back.",
   "fallback": "Bo_Mk82",
-  "_note_red": "Danger-close distances are kept out of the public repo. Add red_m per entry in your private copy if you want them logged.",
   "map": {
     "GBU_12": {"arma": "Bo_GBU12_LGB"},
     "MK_82*": {"arma": "Bo_Mk82"},
@@ -11,7 +11,18 @@
     "MK_84*": {"arma": "kw:mk84|Bo_Mk82", "note": "found by keyword in the loaded mods; the self-test shows which class. Pin it here once known."},
     "AGM_65*": {"arma": "6Rnd_Missile_AGM_02_F"},
     "APKWS*": {"arma": "7Rnd_Rocket_04_HE_F"},
+    "AGR_20*": {"arma": "kw:hydram151|7Rnd_Rocket_04_HE_F", "note": "AGR_20A / AGR_20_M282 is what DCS calls APKWS."},
     "HYDRA_70*": {"arma": "7Rnd_Rocket_04_HE_F"},
+    "HYDRA_70_M151*": {"arma": "kw:hydram151|7Rnd_Rocket_04_HE_F", "note": "also covers M151_M433 (delay fuze)."},
+    "HYDRA_70_M229": {"arma": "kw:hydram229|kw:hydram151|7Rnd_Rocket_04_HE_F"},
+    "HYDRA_70_M282": {"arma": "7Rnd_Rocket_04_AP_F|7Rnd_Rocket_04_HE_F"},
+    "HYDRA_70_M156": {"arma": "SmokeShell", "mode": "smoke"},
+    "HYDRA_70_M259": {"arma": "SmokeShell", "mode": "smoke"},
+    "HYDRA_70_M257": {"arma": "F_40mm_White", "mode": "illum"},
+    "HYDRA_70_M274": {"arma": "SmokeShell", "mode": "none", "note": "training round: logged, nothing spawned."},
+    "HYDRA_70_WTU1B": {"arma": "SmokeShell", "mode": "none", "note": "training round: logged, nothing spawned."},
+    "AGM_114*": {"arma": "ACE_Hellfire_AGM114K|kw:agm114k|M_Scalpel_AT", "note": "K and L carry the same kind of tandem anti-armor warhead."},
+    "M230*": {"arma": "kw:m789|kw:30x113|B_30mm_HE", "mode": "gun", "note": "found by keyword; pin once known (dev/firstnight/17_bridge_air.sqf lists it). Placed along the turret barrel once ArmaBridgeExport.lua is calibrated."},
     "CBU_97*": {"arma": "kw:cbu97|kw:cbu|BombCluster_01_Ammo_F|Bo_Mk82", "note": "found by keyword in the loaded mods; the self-test shows which class. Pin it here once known."},
     "CBU_87*": {"arma": "kw:cbu87|kw:cbu|BombCluster_01_Ammo_F|Bo_Mk82", "note": "found by keyword in the loaded mods; the self-test shows which class. Pin it here once known."},
     "GAU8*": {"arma": "rhs_ammo_PGU13B_HE|rhs_ammo_30x173mm_GAU8_mixed|1000Rnd_Gatling_30mm_Plane_CAS_01_F", "mode": "gun"}

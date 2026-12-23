@@ -32,6 +32,7 @@ pub struct CasLink {
     voice: SocketAddr,
     pub stats: Arc<CasStats>,
     pub local_port: u16,
+    thread: Option<std::thread::JoinHandle<()>>,
 }
 
 fn sqf_str(s: &str) -> String {
@@ -94,26 +95,40 @@ impl CasLink {
         let out = UdpSocket::bind(("127.0.0.1", 0))?;
         let running = Arc::new(AtomicBool::new(true));
         let stats = Arc::new(CasStats::default());
+        let thread;
         {
             let (running, stats) = (running.clone(), stats.clone());
-            std::thread::spawn(move || {
-                let mut buf = [0u8; 8192];
+            thread = std::thread::spawn(move || {
+                let mut buf = vec![0u8; 65536];   // the largest UDP datagram, so nothing is cut short
                 while running.load(Ordering::SeqCst) {
                     let n = match sock.recv(&mut buf) {
                         Ok(n) => n,
-                        Err(_) => continue,
+                        // the timeout that lets the loop see `running`
+                        Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
+                        // anything else is counted, so cas_stats shows it
+                        Err(_) => {
+                            stats.received.fetch_add(1, Ordering::Relaxed);
+                            stats.bad.fetch_add(1, Ordering::Relaxed);
+                            continue;
+                        }
                     };
                     stats.received.fetch_add(1, Ordering::Relaxed);
-                    match to_sqf_pairs(&buf[..n]) {
-                        Ok((f, d)) => deliver(f, d),
-                        Err(_) => {
-                            stats.bad.fetch_add(1, Ordering::Relaxed);
+                    // a panic must not end this thread (the pilot would go quiet): counted as bad
+                    let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match to_sqf_pairs(&buf[..n]) {
+                        Ok((f, d)) => {
+                            deliver(f, d);
+                            true
                         }
+                        Err(_) => false,
+                    }))
+                    .unwrap_or(false);
+                    if !ok {
+                        stats.bad.fetch_add(1, Ordering::Relaxed);
                     }
                 }
             });
         }
-        Ok(Self { running, out, voice, stats, local_port })
+        Ok(Self { running, out, voice, stats, local_port, thread: Some(thread) })
     }
 
     pub fn send(&self, json: &str) -> String {
@@ -144,8 +159,12 @@ impl CasLink {
 }
 
 impl Drop for CasLink {
+    /// Stops the thread and waits for it, so the port is free for the next mission.
     fn drop(&mut self) {
         self.stop();
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
     }
 }
 

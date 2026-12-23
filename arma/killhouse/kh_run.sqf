@@ -31,12 +31,12 @@
     UNTESTED IN GAME (written while the PC was away). First-run checks are in
     killhouse/README.md.
 */
-params [["_L", createHashMap, [createHashMap]]];
+params [["_layoutMap", createHashMap, [createHashMap]]];
 if (!hasInterface) exitWith {};
-if (count _L == 0) exitWith { hint "Kill house: no layout. Load kh_layout.sqf first."; };
+if (count _layoutMap == 0) exitWith { hint "Kill house: no layout. Load kh_layout.sqf first."; };
 
 // ------------------------------------------------------------------ classes (edit to taste)
-private _C = call compile preprocessFileLineNumbers "killhouse\kh_classes.sqf";
+private _classMap = call compile preprocessFileLineNumbers "killhouse\kh_classes.sqf";
 
 // ------------------------------------------------------------------ clean up a previous run
 if (!isNil "KH_objects") then { { deleteVehicle _x } forEach KH_objects; };
@@ -44,7 +44,7 @@ if (!isNil "KH_units") then { { deleteVehicle _x } forEach KH_units; };
 if (!isNil "KH_groups") then { { deleteGroup _x } forEach KH_groups; };
 if (!isNil "KH_actions") then { { player removeAction _x } forEach KH_actions; };
 KH_objects = []; KH_units = []; KH_groups = []; KH_actions = [];
-KH_L = _L;
+KH_L = _layoutMap;
 KH_over = false;
 KH_civHits = 0;
 KH_alert = false;
@@ -61,7 +61,7 @@ if (getMarkerColor "kh_origin" != "") then {
     // put the entry (west side, local x = 0) roughly in front of you:
     // the house's local +x points along your view, so rotate the frame by -90.
     _dir = _dir - 90;
-    private _sz = _L get "size_m";
+    private _sz = _layoutMap get "size_m";
     _origin = _origin getPos [(_sz select 1) / 2, _dir + 180];
 };
 KH_o = [_origin select 0, _origin select 1];
@@ -95,7 +95,7 @@ KH_fnc_xy = {
 };
 
 // ------------------------------------------------------------------ flatness check
-private _sz = _L get "size_m";
+private _sz = _layoutMap get "size_m";
 private _hs = [[0, 0], [_sz select 0, 0], [0, _sz select 1], _sz] apply {
     getTerrainHeightASL ((_x call KH_fnc_toWorld) + [0])
 };
@@ -113,13 +113,13 @@ private _measure = {
     ((_bb select 1 select 0) - (_bb select 0 select 0)) max 0.5
 };
 private _panelLen = createHashMapFromArray [
-    ["wall", [_C get "wall"] call _measure],
-    ["glass", [_C get "glass"] call _measure]
+    ["wall", [_classMap get "wall"] call _measure],
+    ["glass", [_classMap get "glass"] call _measure]
 ];
 {
     private _w = _x;
     private _type = _w get "type";
-    private _cls = _C get _type;
+    private _cls = _classMap get _type;
     private _len = _panelLen get _type;
     private _a = _w get "a"; private _b = _w get "b";
     private _segLen = (_a distance2D _b);
@@ -137,7 +137,7 @@ private _panelLen = createHashMapFromArray [
         _o allowDamage false;
         KH_objects pushBack _o;
     };
-} forEach (_L get "walls");
+} forEach (_layoutMap get "walls");
 
 // ------------------------------------------------------------------ lookups
 KH_cellRegion = createHashMap;
@@ -146,13 +146,13 @@ KH_regionKind = createHashMap;
     private _r = _x;
     KH_regionKind set [_r get "id", _r get "kind"];
     { KH_cellRegion set [format ["%1,%2", _x select 0, _x select 1], _r get "id"] } forEach (_r get "cells");
-} forEach (_L get "regions");
-KH_cell = _L get "cell";
-KH_doors = _L get "doors";
-KH_par = _L get "par_s";
+} forEach (_layoutMap get "regions");
+KH_cell = _layoutMap get "cell";
+KH_doors = _layoutMap get "doors";
+KH_par = _layoutMap get "par_s";
 
 // ------------------------------------------------------------------ people
-private _skill = _L get "ai_skill";
+private _skill = _layoutMap get "ai_skill";
 private _gE = createGroup [east, true];
 private _gC = createGroup [civilian, true];
 KH_groups append [_gE, _gC];
@@ -162,7 +162,7 @@ KH_roamers = [];
     private _p = _x;
     private _side = _p get "side";
     private _wp = (_p get "pos") call KH_fnc_toWorld;
-    private _cls = selectRandom (_C get (if (_side == "EAST") then { "hostile" } else { "civilian" }));
+    private _cls = selectRandom (_classMap get (if (_side == "EAST") then { "hostile" } else { "civilian" }));
     private _u = (if (_side == "EAST") then { _gE } else { _gC }) createUnit [_cls, _wp + [0], [], 0, "CAN_COLLIDE"];
     _u setPosATL (_wp + [0]);
     _u setDir (KH_d + (_p get "dir"));
@@ -198,12 +198,12 @@ KH_roamers = [];
         private _by = if (_inst == player || _killer == player) then { "player" } else { "other" };
         ["KILL", [["id", _unit getVariable "kh_id"], ["side", _unit getVariable "kh_side"], ["by", _by]] + ([_unit] call KH_fnc_xy)] call KH_fnc_log;
     }];
-} forEach (_L get "people");
+} forEach (_layoutMap get "people");
 _gE setCombatMode "RED";
 _gE setBehaviour "COMBAT";
 
 // ------------------------------------------------------------------ player start
-private _entry = _L get "entry";
+private _entry = _layoutMap get "entry";
 private _start = (_entry get "outside") call KH_fnc_toWorld;
 player setPosATL (_start + [0]);
 player setDir (KH_d + 90);
@@ -266,10 +266,10 @@ if (isClass (configFile >> "CfgPatches" >> "cba_keybinding")) then {
     KH_actions pushBack (player addAction ["<t color='#e74c3c'>End kill house run</t>", { ["manual"] call KH_fnc_end }, nil, 0.1, false, true]);
 };
 
-["START", [["seed", _L get "seed"], ["difficulty", _L get "difficulty"], ["par", KH_par],
+["START", [["seed", _layoutMap get "seed"], ["difficulty", _layoutMap get "difficulty"], ["par", KH_par],
            ["hostiles", count KH_hostiles], ["origin", format ["%1 %2", (KH_o select 0) toFixed 1, (KH_o select 1) toFixed 1]],
            ["dir", KH_d toFixed 1]]] call KH_fnc_log;
-hint format ["Kill house ready: seed %1, difficulty %2, par %3 s.\nGo when ready.", _L get "seed", _L get "difficulty", KH_par];
+hint format ["Kill house ready: seed %1, difficulty %2, par %3 s.\nGo when ready.", _layoutMap get "seed", _layoutMap get "difficulty", KH_par];
 
 // ------------------------------------------------------------------ roamers: hold until shots, then hunt
 [] spawn {

@@ -7,6 +7,8 @@ A DCS World pilot flies close air support for Arma 3 players in real time. The j
 All of it runs inside a long co-op campaign built on Antistasi Ultimate.
 
 > **Status:** built and tested outside the games. Nothing has run inside Arma 3 or DCS yet; that starts with the [first night](docs/first-boot.md). Details: [docs/status.md](docs/status.md).
+>
+> **Something broke?** [docs/failure-points.md](docs/failure-points.md) lists every failure point, the log line it leaves and the fix. Run `tools\bridge_bundle.ps1` on both PCs and send the zips. Every test runs for both the A-10C and the AH-64D: [docs/test-matrix.md](docs/test-matrix.md).
 
 ## What's here
 

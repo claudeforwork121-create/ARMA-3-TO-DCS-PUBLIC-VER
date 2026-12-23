@@ -23,7 +23,7 @@ install/              one-click Windows installer
 phase0/               the eight Phase 0 tests, and the DCS pilot's guide
 missions/out/         an example generated scenario (scenario_gen.py writes here)
 docs/                 guides, designs, status, Steam presets
-training/             CAS / JTAC / CQB training material (public part), kneeboard cards
+training/             CAS / JTAC / CQB library, kneeboard cards, drills
 ```
 
 Each folder with more than a couple of files has its own README.

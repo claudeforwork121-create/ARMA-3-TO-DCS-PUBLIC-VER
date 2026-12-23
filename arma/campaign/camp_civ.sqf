@@ -132,7 +132,7 @@ camp_fnc_hear = {
                 private _heading = if (isNull _who) then { "" } else { ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"] select ((round ((getDir (vehicle _who)) / 45)) mod 8) };
                 // what they report: where they heard it, pushed a bit along the heading; never your exact spot
                 private _rep = (getPosATL _h) getPos [150 + random 150, if (isNull _who) then { random 360 } else { getDir (vehicle _who) }];
-                [_rep, _info, getPosATL _h] spawn camp_fnc_police;
+                [_rep, [_info, format ["%1, heading %2", _info, _heading]] select (_heading != ""), getPosATL _h] spawn camp_fnc_police;
                 ["CIV_CALL", [["grid", mapGridPosition _h], ["info", _info], ["susp", _susp toFixed 2], ["night", _night]]] call camp_fnc_log;
             } else { _stage = 2 };
         };
@@ -203,6 +203,7 @@ camp_fnc_police = {
         if (isNull _u) then { _u = _g createUnit [["kw:police|kw:gendarm|O_Soldier_F"] call camp_fnc_findVeh, _start, [], 5, "NONE"] };
         if (_i == 1) then { _u moveInDriver _v } else { _u moveInCargo _v };
     };
+    private _crewN = count units _g;   // dead units leave the group, so count the crew now
     _g setBehaviour "SAFE"; _g setSpeedMode "NORMAL";
     private _wp = _g addWaypoint [_pos, 60]; _wp setWaypointType "MOVE";
     private _wp2 = _g addWaypoint [_pos, 150]; _wp2 setWaypointType "SAD";
@@ -213,7 +214,7 @@ camp_fnc_police = {
     while { time - _t0 < 600 && { _found == "" } } do {
         sleep 5;
         private _alive = (units _g) select { alive _x };
-        if (count _alive < count (units _g)) exitWith { _found = "police under fire" };
+        if (count _alive < _crewN) exitWith { _found = "police under fire" };
         {
             private _cop = _x;
             if ((allPlayers findIf { (_cop knowsAbout _x) > 2.5 && { _cop distance2D _x < 400 } }) >= 0) exitWith { _found = "the police saw them" };

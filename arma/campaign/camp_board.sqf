@@ -203,7 +203,10 @@ camp_fnc_startJob = {
     camp_opState set ["objs", _objs apply { [_x select 0, _x select 1, false, []] }];
     private _mk = createMarker ["camp_op_area", _pos];
     _mk setMarkerShapeLocal "ELLIPSE"; _mk setMarkerSizeLocal [300, 300]; _mk setMarkerColorLocal "ColorOrange"; _mk setMarkerBrush "Border";
-    [call camp_fnc_side, "camp_task", [_why, _name, ""], _pos, "ASSIGNED", 1, true, "search"] call BIS_fnc_taskCreate;
+    camp_taskN = (missionNamespace getVariable ["camp_taskN", 0]) + 1;   // a task of its own: the last op's late cleanup can't delete this one
+    private _tid = format ["camp_task_%1", camp_taskN];
+    camp_opState set ["task", _tid];
+    [call camp_fnc_side, _tid, [_why, _name, ""], _pos, "ASSIGNED", 1, true, "search"] call BIS_fnc_taskCreate;
     ["JOB_START", [["id", _id], ["type", _type]]] call camp_fnc_log;
     [] spawn camp_fnc_opLoop;
 };

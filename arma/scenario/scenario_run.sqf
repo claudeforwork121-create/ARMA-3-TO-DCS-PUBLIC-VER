@@ -20,11 +20,11 @@
 
     Untested in game: written while the PC was away. Treat the first run as a test.
 */
-params [["_S", createHashMap, [createHashMap]]];
+params [["_scn", createHashMap, [createHashMap]]];
 if (!isServer) exitWith {};
-if (count _S == 0) exitWith { diag_log "[SCN] no scenario data"; };
+if (count _scn == 0) exitWith { diag_log "[SCN] no scenario data"; };
 
-SCN_S = _S;
+SCN_S = _scn;
 SCN_C = call compile preprocessFileLineNumbers "scenario\scenario_classes.sqf";
 SCN_t0 = time;
 SCN_units = [];
@@ -76,7 +76,8 @@ SCN_fnc_track = {
             ["cat", _u getVariable ["scn_cat", "?"]],
             ["class", typeOf _u],
             ["x", (_p select 0) toFixed 1], ["y", (_p select 1) toFixed 1],
-            ["by", typeOf _src],
+            ["by", typeOf _killer],     // the vehicle (a bridge weapon's parent is the jet)
+            ["inst", typeOf _src],      // who pulled the trigger (the jet's pilot for bridge weapons)
             ["by_player", isPlayer _src]
         ]] call SCN_fnc_log;
     }];
@@ -283,12 +284,12 @@ SCN_fnc_spawnAssault = {
 };
 
 SCN_fnc_spawnAD = {
-    params ["_A"];
-    private _p = [[_A get "x", _A get "y", 0], 200] call SCN_fnc_safe;
+    params ["_ad"];
+    private _p = [[_ad get "x", _ad get "y", 0], 200] call SCN_fnc_safe;
     private _grp = createGroup [east, true];
-    if ((_A get "tier") == "manpads") then {
-        private _g = [_p, east, (_A get "roles") apply { [_x] call SCN_fnc_cls }] call BIS_fnc_spawnGroup;
-        { [_x, _A get "id", "ad"] call SCN_fnc_track } forEach units _g;
+    if ((_ad get "tier") == "manpads") then {
+        private _g = [_p, east, (_ad get "roles") apply { [_x] call SCN_fnc_cls }] call BIS_fnc_spawnGroup;
+        { [_x, _ad get "id", "ad"] call SCN_fnc_track } forEach units _g;
         (units _g) joinSilent _grp;
         [_grp, _p, 50, 2, 0, 0] call CBA_fnc_taskDefend;
     } else {
@@ -298,13 +299,13 @@ SCN_fnc_spawnAD = {
             _v setVehicleReportRemoteTargets true;
             _v setVehicleReceiveRemoteTargets true;
             _v setVehicleReportOwnPosition true;
-            [_v, _A get "id", "ad"] call SCN_fnc_track;
-            [_v, _grp, _A get "id"] call SCN_fnc_crew;
-        } forEach (_A get "roles");
+            [_v, _ad get "id", "ad"] call SCN_fnc_track;
+            [_v, _grp, _ad get "id"] call SCN_fnc_crew;
+        } forEach (_ad get "roles");
     };
     _grp setBehaviour "AWARE";
     _grp setCombatMode "RED";
-    ["SPAWN", [["id", _A get "id"], ["kind", "ad"], ["tier", _A get "tier"], ["known", _A get "known"]] + ([_p] call SCN_fnc_posKV)] call SCN_fnc_log;
+    ["SPAWN", [["id", _ad get "id"], ["kind", "ad"], ["tier", _ad get "tier"], ["known", _ad get "known"]] + ([_p] call SCN_fnc_posKV)] call SCN_fnc_log;
     _grp
 };
 
@@ -330,9 +331,9 @@ SCN_fnc_notice = {
 };
 
 SCN_fnc_inject = {
-    params ["_I"];
-    private _type = _I get "type";
-    private _T = (SCN_S get "targets") select { (_x get "id") == (_I get "target") };
+    params ["_inj"];
+    private _type = _inj get "type";
+    private _T = (SCN_S get "targets") select { (_x get "id") == (_inj get "target") };
     _T = if (count _T > 0) then { _T select 0 } else { (SCN_S get "targets") select 0 };
     private _tc = [_T get "x", _T get "y", 0];
     ["INJECT", [["type", _type], ["target", _T get "id"]]] call SCN_fnc_log;
@@ -402,8 +403,8 @@ SCN_fnc_inject = {
         };
         case "jet_hit": {
             private _p = [_tc, 1000, 2000] call SCN_fnc_ring;
-            private _A = createHashMapFromArray [["id", "POPUP"], ["tier", "manpads"], ["roles", ["aa_soldier", "aa_soldier"]], ["x", _p select 0], ["y", _p select 1], ["known", false]];
-            [_A] call SCN_fnc_spawnAD;
+            private _ad = createHashMapFromArray [["id", "POPUP"], ["tier", "manpads"], ["roles", ["aa_soldier", "aa_soldier"]], ["x", _p select 0], ["y", _p select 1], ["known", false]];
+            [_ad] call SCN_fnc_spawnAD;
         };
         case "rtb": {
             ["INJECT: BINGO fuel. Tell the JTAC and RTB in 5 minutes."] call SCN_fnc_notice;
@@ -446,8 +447,8 @@ SCN_fnc_end = {
 // ------------------------------------------------------------------ start
 
 // date and weather (match these in the DCS mission editor: see the pilot card)
-setDate (_S get "date");
-private _w = _S get "weather";
+setDate (_scn get "date");
+private _w = _scn get "weather";
 0 setOvercast (_w get "overcast");
 0 setFog (_w get "fog");
 private _ms = (_w get "wind_kt") * 0.514;
@@ -458,17 +459,17 @@ forceWeatherChange;
 // find the JTAC (first human player) and put him at his start
 waitUntil { sleep 1; count (allPlayers - entities "HeadlessClient_F") > 0 };
 SCN_jtac = (allPlayers - entities "HeadlessClient_F") select 0;
-private _J = _S get "jtac";
+private _J = _scn get "jtac";
 private _jp = [[_J get "x", _J get "y", 0], 150] call SCN_fnc_safe;
 SCN_jtac setPos _jp;
 {
     if (_x != SCN_jtac) then { _x setPos (_jp getPos [10, random 360]); };
 } forEach (allPlayers - entities "HeadlessClient_F");
-["START", [["mission_time", SCN_t0 toFixed 1], ["mode", _S get "mode"], ["difficulty", _S get "difficulty"], ["seed", _S get "seed"], ["laser_code", _S get "laser_code"], ["jtac", name SCN_jtac]] + ([_jp] call SCN_fnc_posKV)] call SCN_fnc_log;
+["START", [["mission_time", SCN_t0 toFixed 1], ["mode", _scn get "mode"], ["difficulty", _scn get "difficulty"], ["seed", _scn get "seed"], ["laser_code", _scn get "laser_code"], ["jtac", name SCN_jtac]] + ([_jp] call SCN_fnc_posKV)] call SCN_fnc_log;
 
 private _brief = format [
     "Event %1, difficulty %2, seed %3.<br/>Your mission card (card_jtac.md) has the intel, laser code %4 and lines 1-3.<br/>Time limit %5 min.",
-    _S get "mode", _S get "difficulty", _S get "seed", _S get "laser_code", _S get "time_limit_min"
+    _scn get "mode", _scn get "difficulty", _scn get "seed", _scn get "laser_code", _scn get "time_limit_min"
 ];
 [SCN_jtac, ["Diary", ["Scenario", _brief]]] remoteExec ["createDiaryRecord", SCN_jtac];
 
@@ -488,19 +489,19 @@ private _brief = format [
         default          { [_T] call SCN_fnc_spawnVehicles };
     };
     SCN_groups set [_T get "id", _g];
-} forEach (_S get "targets");
+} forEach (_scn get "targets");
 
 // civilians around the first target (when they aren't inside the building)
-private _civ = _S get "civilians";
+private _civ = _scn get "civilians";
 if ((_civ get "count") > 0 && !(_civ get "inside")) then {
-    private _T1 = (_S get "targets") select 0;
+    private _T1 = (_scn get "targets") select 0;
     for "_i" from 1 to (_civ get "count") do {
         [[[_T1 get "x", _T1 get "y", 0], 50, 300] call SCN_fnc_ring, true] call SCN_fnc_spawnCiv;
     };
 };
 
-{ [_x] call SCN_fnc_spawnAD } forEach (_S get "ad");
-{ [_x] call SCN_fnc_spawnPatrol } forEach (_S get "patrols");
+{ [_x] call SCN_fnc_spawnAD } forEach (_scn get "ad");
+{ [_x] call SCN_fnc_spawnPatrol } forEach (_scn get "patrols");
 
 // JTAC tracking: position every 10 s, laser every second, hits and death
 SCN_jtac addEventHandler ["Hit", {
@@ -559,11 +560,11 @@ if (hasInterface) then {
 // injects on their timers
 {
     _x spawn {
-        private _I = _this;
-        waitUntil { sleep 1; SCN_over || { (time - SCN_t0) >= 60 * (_I get "t_min") } };
-        if (!SCN_over) then { [_I] call SCN_fnc_inject; };
+        private _inj = _this;
+        waitUntil { sleep 1; SCN_over || { (time - SCN_t0) >= 60 * (_inj get "t_min") } };
+        if (!SCN_over) then { [_inj] call SCN_fnc_inject; };
     };
-} forEach (_S get "injects");
+} forEach (_scn get "injects");
 
 // end conditions
 [] spawn {

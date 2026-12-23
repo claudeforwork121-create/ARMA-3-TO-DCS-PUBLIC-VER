@@ -22,7 +22,7 @@ import random
 import socket
 import sys
 import time
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bridge_transform as bt  # noqa: E402

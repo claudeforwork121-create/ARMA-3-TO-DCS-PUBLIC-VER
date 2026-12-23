@@ -5,6 +5,7 @@ Load it from the mission: Triggers > MISSION START > DO SCRIPT FILE > bridge_ms.
 
 What it does (design doc 6.3):
   * tracks the pilot's weapons (S_EVENT_SHOT) and sends wshot / wpos (10 Hz) / wimp
+    (wimp carries the height and the direction of travel, so Arma can hit walls and windows)
   * sends gun on/off (S_EVENT_SHOOTING_START/END) and jetdead
   * applies Arma -> DCS commands: laser, laseroff, ir, iroff, smoke, unit, unitgone,
     static, hit, notice
@@ -31,6 +32,41 @@ B.cfg = B.cfg or {
   pilot_unit = nil,         -- unit name; nil = first human player in a blue aircraft
   jtac_proxy = "JTAC_PROXY",
   weapon_rate = 0.1,        -- s between wpos updates
+  weapon_fast = 0.02,       -- s between position checks in a weapon's last moments
+  -- Arma fire hitting the aircraft (C.hit). DCS scripts can only hurt an aircraft with an explosion,
+  -- so each Arma hit becomes a small one AT the spot it struck, sized by what hit it. TUNE both
+  -- factors on the first night (first-night job 17 has the steps): a rifle burst should
+  -- dent, a heavy MG should hurt, a MANPADS should usually bring a helicopter down.
+  hit_bullet_k = 0.01,      -- DCS power per point of Arma 'hit' for bullets (7.62 mm ~ 0.12, 12.7 mm ~ 0.3)
+  hit_exp_k = 0.02,         -- DCS power per point of Arma 'indirectHit' for explosive rounds and warheads
+  hit_min = 0.02,           -- smallest and largest explosion sent
+  hit_max = 20,
+  mwarn_seconds = 6,        -- how long the missile-launch warning stays on screen
+  -- mirrored Arma units (C.unit)
+  unit_lead_s = 1.5,        -- steer toward where Arma says the unit will be this far ahead (= bridge_cfg unit_lead_s)
+  unit_retask_s = 0.4,      -- shortest time between new routes for one unit
+  unit_still_m = 1.0,       -- closer than this to its target: stand still
+  unit_jump_inf = 40,       -- further than this from Arma's position: re-spawn in place (m)
+  unit_jump_veh = 80,
+  unit_max_inf = 6,         -- fastest it may be told to go, m/s
+  unit_max_veh = 30,
+  unit_immortal = true,     -- DCS weapons can't kill them: hits are decided in Arma
+  unit_invisible = true,    -- DCS's own AI ignores them (no AI battles between mirrors)
+  in_per_tick = 100,        -- most Arma messages handled per 0.05 s (mirrored units come 2 a second each)
+  unit_max_dcs = 300,       -- most mirrored units DCS will hold, whatever Arma sends
+  link_lost_s = 6,          -- no word from Arma this long: tell the pilot (Arma sends a heartbeat every 2 s)
+  -- Buildings. The two games' maps don't have the same houses. Arma sends its buildings near the
+  -- aircraft (C.static): one is placed in DCS only where DCS has no building of its own, so the
+  -- pilot sees roughly the cover that exists in Arma. And DCS's own buildings near the aircraft are
+  -- sent to Arma (bldg), which logs the ones Arma lacks. CHECK the types in the Mission Editor
+  -- (Static objects, Fortifications); a wrong name spawns nothing and logs once.
+  static_types = { bldg_small = "Shop", bldg_large = "Garage A", tower = "Comms tower M" },
+  static_country = nil,     -- country for placed buildings; nil = a neutral one if DCS has it, else USA
+  static_max = 400,         -- most buildings placed in DCS (each one costs DCS a little)
+  bldg_scan_m = 1500,       -- radius around the aircraft for sending DCS's buildings to Arma
+  bldg_every = 20,          -- s between those scans
+  bldg_min_h = 3,           -- ignore DCS scenery lower than this (walls, poles)
+  mwarn_sound = nil,        -- optional sound file packed in the .miz, played with the warning
   -- IR strobe for the JTAC's own position (Vol 10 s7). UNTESTED in DCS: see phase0 Test 8.
   strobe_geom = "up",       -- "up": beam straight up from the JTAC; "ground": spot on the ground 15 m away
   strobe_len_m = 120,       -- beam length for "up"
@@ -95,10 +131,21 @@ function B.emit(msg)
   msg.ts = timer.getTime()
   local s = enc(msg)
   if B.mode == "direct" and B.udp then
-    B.udp:sendto(s, B.cfg.host, B.cfg.port_out)
+    local ok, err = B.udp:sendto(s, B.cfg.host, B.cfg.port_out)
+    if not ok then
+      B.sendFails = (B.sendFails or 0) + 1
+      if B.sendFails == 1 or B.sendFails % 1000 == 0 then log("send to Arma failed (" .. tostring(err) .. "), " .. B.sendFails .. " so far: B.cfg.host wrong, network or VPN down") end
+    end
   else
     B.queue[#B.queue + 1] = s
-    if #B.queue > 2000 then table.remove(B.queue, 1) end
+    if #B.queue > 2000 then
+      table.remove(B.queue, 1)
+      if not B.queueWarned then
+        B.queueWarned = true
+        log("hook transport, but nothing is collecting messages: install Scripts\\Hooks\\ArmaBridge.lua (or make LuaSocket available to the mission)")
+        trigger.action.outTextForCoalition(coalition.side.BLUE, "Arma bridge: messages are piling up - the hook relay (Scripts\\Hooks\\ArmaBridge.lua) isn't running", 20)
+      end
+    end
   end
 end
 
@@ -122,13 +169,31 @@ local function agl(p)
 end
 
 local function pilot()
-  if B.cfg.pilot_unit then return Unit.getByName(B.cfg.pilot_unit) end
-  for _, u in ipairs(coalition.getPlayers(coalition.side.BLUE) or {}) do
-    if u and u:isExist() and u:getDesc().category == Unit.Category.AIRPLANE then return u end
+  local found = nil
+  if B.cfg.pilot_unit then
+    found = Unit.getByName(B.cfg.pilot_unit)
+  else
+    for _, u in ipairs(coalition.getPlayers(coalition.side.BLUE) or {}) do
+      if u and u:isExist() then
+        local c = u:getDesc().category
+        if c == Unit.Category.AIRPLANE or c == Unit.Category.HELICOPTER then found = u; break end
+      end
+    end
   end
-  return nil
+  -- remembered: when the aircraft dies it can drop out of the player list before the event arrives
+  if found then pcall(function() B.lastPilotName = found:getName() end) end
+  return found
 end
 B.pilot = pilot
+
+-- was this the pilot's aircraft? Works for a unit that is dead or already gone.
+local function wasPilot(u)
+  if not u then return false end
+  local ok, n = pcall(function() return u:getName() end)
+  if not ok or not n then return false end
+  pilot()
+  return n == (B.cfg.pilot_unit or B.lastPilotName)
+end
 
 local function isPilot(u)
   local p = pilot()
@@ -145,7 +210,36 @@ local function wcat(w)
   return "other"
 end
 
+-- DCS may leave weapon_name empty: name the gun after the airframe
+local function gunName(e)
+  if e.weapon_name and e.weapon_name ~= "" then return e.weapon_name end
+  return e.initiator:getDesc().category == Unit.Category.HELICOPTER and "M230" or "GAU8"
+end
+
 -- ------------------------------------------------------------------ weapons
+
+local function vadd(a, b, k) return { x = a.x + b.x * k, y = a.y + b.y * k, z = a.z + b.z * k } end
+local function vlen(a) return math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z) end
+
+-- ---- events ------------------------------------------------------------------
+
+
+-- DCS stops rescheduling a timer function the first time it throws: that loop would be gone for
+-- the rest of the mission with one line in dcs.log. Each loop runs inside this instead: the error
+-- is logged (first, then every 100th), shown once, and the loop carries on.
+B.loopErrors = {}
+local function guarded(name, f)
+  return function(a, t)
+    local ok, r = pcall(f, a, t)
+    if ok then return r end
+    local n = (B.loopErrors[name] or 0) + 1
+    B.loopErrors[name] = n
+    if n == 1 or n % 100 == 0 then log("loop " .. name .. " failed (" .. n .. " so far, still running): " .. tostring(r)) end
+    if n == 1 then trigger.action.outTextForCoalition(coalition.side.BLUE, "Arma bridge: the " .. name .. " loop hit an error (see dcs.log); it keeps running", 10) end
+    return (t or timer.getTime()) + 1
+  end
+end
+B.guarded = guarded
 
 local H = {}
 function H:onEvent(e)
@@ -155,49 +249,84 @@ function H:onEvent(e)
     local p = w:getPoint()
     local lat, lon = ll(p)
     local typ = w:getTypeName()
-    B.weapons[id] = { obj = w, type = typ, last = { lat = lat, lon = lon } }
+    B.weapons[id] = { obj = w, type = typ, p = p, v = w:getVelocity(), t = timer.getTime() }
     B.emit({ t = "wshot", id = id, type = typ, cat = wcat(w), lat = lat, lon = lon, agl = agl(p) })
     if B.cfg.debug then log("shot " .. typ) end
   elseif e.id == world.event.S_EVENT_SHOOTING_START and isPilot(e.initiator) then
-    B.emit({ t = "gun", on = true, type = e.weapon_name or "GAU8" })
+    B.emit({ t = "gun", on = true, type = gunName(e) })
   elseif e.id == world.event.S_EVENT_SHOOTING_END and isPilot(e.initiator) then
-    B.emit({ t = "gun", on = false, type = e.weapon_name or "GAU8" })
+    B.emit({ t = "gun", on = false, type = gunName(e) })
   elseif (e.id == world.event.S_EVENT_DEAD or e.id == world.event.S_EVENT_CRASH or e.id == world.event.S_EVENT_PILOT_DEAD)
-      and e.initiator and B.cfg.pilot_unit == nil and isPilot(e.initiator) then
-    B.emit({ t = "jetdead", cause = tostring(e.id) })
+      and wasPilot(e.initiator) then
+    -- DEAD, CRASH and PILOT_DEAD can all come for one loss: Arma hears it once
+    local now = timer.getTime()
+    if now - (B.deadAt or -100) > 5 then
+      B.deadAt = now
+      B.emit({ t = "jetdead", cause = tostring(e.id) })
+    end
   end
 end
 
+-- Positions go to Arma at weapon_rate. Close to the ground the weapon is checked every
+-- weapon_fast instead: a rocket covers 50 m in 0.1 s, so the last 10 Hz point could be 50 m short.
 function B.tickWeapons(_, t)
+  local now, low = timer.getTime(), false
+  B.lagMax = math.max(B.lagMax or 0, now - t)   -- how late DCS ran this: about its frame time when busy
   for id, wt in pairs(B.weapons) do
     local w = wt.obj
     if w and w:isExist() then
-      local p = w:getPoint()
-      local v = w:getVelocity()
-      local lat, lon = ll(p)
-      wt.last = { lat = lat, lon = lon }
-      B.emit({ t = "wpos", id = id, lat = lat, lon = lon, agl = agl(p), vel = { v.x, v.z, v.y } })
+      wt.p, wt.v, wt.t = w:getPoint(), w:getVelocity(), now
+      local h = agl(wt.p)
+      if h < vlen(wt.v) * 0.35 then low = true end
+      if now - (wt.sent or -1) >= B.cfg.weapon_rate - 0.005 then
+        wt.sent = now
+        local lat, lon = ll(wt.p)
+        B.emit({ t = "wpos", id = id, lat = lat, lon = lon, agl = h, vel = { wt.v.x, wt.v.z, wt.v.y } })
+      end
     else
-      B.emit({ t = "wimp", id = id, type = wt.type, lat = wt.last.lat, lon = wt.last.lon })
+      -- gone since the last check: carry it on to the ground if it could have got there in that time.
+      -- If not, it hit something above the ground; Arma follows the same line onward from this point.
+      local p, v = wt.p, wt.v
+      local h = agl(p)
+      if v.y < 0 and h > 0 and h / -v.y <= (now - wt.t) * 1.5 + 0.02 then
+        p = vadd(p, v, h / -v.y)
+        h = 0
+      end
+      local lat, lon = ll(p)
+      B.emit({ t = "wimp", id = id, type = wt.type, lat = lat, lon = lon, agl = math.max(h, 0), vel = { v.x, v.z, v.y } })
       B.weapons[id] = nil
     end
   end
-  return t + B.cfg.weapon_rate
+  return t + (low and B.cfg.weapon_fast or B.cfg.weapon_rate)
 end
 
 -- ------------------------------------------------------------------ commands from Arma
 
 local SMOKE = { green = 0, red = 1, white = 2, orange = 3, blue = 4 }
 
+-- DCS look-alikes for Arma units. CHECK the names in the Mission Editor's ground unit list; a wrong
+-- one spawns nothing and is logged once, then that kind falls back to the side's rifleman.
 local UNIT_TYPES = {
-  red  = { inf_team = "Infantry AK", apc = "BTR-80", ifv = "BMP-2", tank = "T-72B", truck = "Ural-375",
+  red  = { inf_team = "Infantry AK", inf_rifle = "Infantry AK", inf_mg = "Infantry AK", inf_at = "Paratrooper RPG-16",
+           car = "UAZ-469", apc = "BTR-80", ifv = "BMP-2", tank = "T-72B", truck = "Ural-375",
            aaa = "ZSU-23-4 Shilka", shorad = "Strela-10M3", sam = "Osa 9A33 ln", sam_manpads = "SA-18 Igla manpad" },
-  blue = { inf_team = "Soldier M4", apc = "M-113", ifv = "M-2 Bradley", tank = "M-1 Abrams", truck = "M 818" },
+  blue = { inf_team = "Soldier M4", inf_rifle = "Soldier M4", inf_mg = "Soldier M249", inf_at = "Soldier M4",
+           car = "Hummer", apc = "M-113", ifv = "M-2 Bradley", tank = "M-1 Abrams", truck = "M 818" },
 }
+B.UNIT_TYPES = UNIT_TYPES
+local VEHICLE_KINDS = { car = true, apc = true, ifv = true, tank = true, truck = true, aaa = true, shorad = true, sam = true }
 
 local function pt(m)
   local p = coord.LLtoLO(m.lat, m.lon, 0)
   p.y = land.getHeight({ x = p.x, y = p.z })
+  return p
+end
+
+-- Laser and IR spots also carry `h`, the spot's height above the ground in Arma: a spot on a
+-- second-floor window must be up there in DCS too, or the missile flies to the foot of the wall.
+local function spotPt(m)
+  local p = pt(m)
+  p.y = p.y + math.max(0, math.min(tonumber(m.h) or 0, 300))
   return p
 end
 
@@ -227,7 +356,7 @@ function C.laser(m)
   else
     B.badCodeWarned = nil
   end
-  local p = pt(m)
+  local p = spotPt(m)
   local s = B.spots[m.id or "jtac"]
   if s and s.kind == "laser" then
     s.spot:setPoint(p)
@@ -247,7 +376,7 @@ function C.ir(m)
   local src = Unit.getByName(B.cfg.jtac_proxy)
   if not src then return end
   local key = (m.id or "jtac") .. "_ir"
-  local p = pt(m)
+  local p = spotPt(m)
   local s = B.spots[key]
   if s then s.spot:setPoint(p)
   else B.spots[key] = { kind = "ir", spot = Spot.createInfraRed(src, { x = 0, y = 2, z = 0 }, p) } end
@@ -352,32 +481,131 @@ function C.notice(m)
   trigger.action.outTextForCoalition(coalition.side.BLUE, "ARMA: " .. tostring(m.text), 15)
 end
 
+-- An Arma round or warhead hit the stand-in aircraft. `off` = where on the airframe, metres
+-- {forward, right, up} from its centre; `kind` bullet/shell/rocket/missile; Arma's `hit`,
+-- `ind` (indirectHit) and `exp` (explosive share) say how hard. An old message without `off`
+-- gets the old treatment: one explosion 15 m away, sized by Arma's damage.
+function B.hitPower(m)
+  local c = B.cfg
+  local explosive = (tonumber(m.exp) or 0) > 0.5 or m.kind == "missile" or m.kind == "rocket" or m.kind == "shell"
+  local power
+  if explosive and (tonumber(m.ind) or 0) > 0 then
+    power = c.hit_exp_k * tonumber(m.ind)
+  else
+    power = c.hit_bullet_k * (tonumber(m.hit) or 0)
+  end
+  return math.max(c.hit_min, math.min(c.hit_max, power))
+end
 function C.hit(m)
   local p = pilot()
   if not p then return end
-  local jp = p:getPoint()
-  local power = math.max(1, (m.dmg or 0.3) * 40)        -- tune in testing (design 6.3)
-  trigger.action.explosion({ x = jp.x + 15, y = jp.y, z = jp.z }, power)
+  if type(m.off) ~= "table" then
+    local jp = p:getPoint()
+    local power = math.max(1, (m.dmg or 0.3) * 40)
+    trigger.action.explosion({ x = jp.x + 15, y = jp.y, z = jp.z }, power)
+    return
+  end
+  local pos = p:getPosition()   -- p = centre, x = forward, y = up, z = right
+  local f, r, u = tonumber(m.off[1]) or 0, tonumber(m.off[2]) or 0, tonumber(m.off[3]) or 0
+  local at = {
+    x = pos.p.x + pos.x.x * f + pos.z.x * r + pos.y.x * u,
+    y = pos.p.y + pos.x.y * f + pos.z.y * r + pos.y.y * u,
+    z = pos.p.z + pos.x.z * f + pos.z.z * r + pos.y.z * u,
+  }
+  local power = B.hitPower(m)
+  trigger.action.explosion(at, power)
+  if B.cfg.debug then log(string.format("hit %s %s at %.1f/%.1f/%.1f power %.3f", tostring(m.kind), tostring(m.ammo), f, r, u, power)) end
 end
 
+-- Arma fired a missile at the stand-in aircraft: tell the crew, the way a missile warner would.
+function C.mwarn(m)
+  local clock = math.floor((tonumber(m.clock) or 12) + 0.5)
+  if clock < 1 or clock > 12 then clock = 12 end
+  trigger.action.outTextForCoalition(coalition.side.BLUE, string.format("MISSILE LAUNCH, %d O'CLOCK", clock), B.cfg.mwarn_seconds)
+  if B.cfg.mwarn_sound then trigger.action.outSoundForCoalition(coalition.side.BLUE, B.cfg.mwarn_sound) end
+end
+
+-- Mirrored Arma units (design R4). Each Arma soldier or vehicle near the aircraft is one DCS unit,
+-- so the pod sees what is really there. DCS ground units can't be moved by script except by
+-- re-spawning (a visible jump), so each one is steered instead: a route from where it is to where
+-- Arma says it will be in about 1.5 s (`llat`/`llon`), at the speed that gets it there. DCS then
+-- walks or drives it, smoothly. Only a unit that is far off (blocked by a DCS house, say) is
+-- re-spawned in place. They hold fire, DCS's AI ignores them and DCS weapons can't kill them:
+-- Arma decides who lives (unitgone).
+B.unitBad = B.unitBad or {}
+local function setupUnit(name)
+  local g = Group.getByName(name)
+  local c = g and g.getController and g:getController()
+  if not c then return end
+  pcall(function()
+    c:setOption(AI.Option.Ground.id.ROE, AI.Option.Ground.val.ROE.WEAPON_HOLD)
+    c:setOption(AI.Option.Ground.id.ALARM_STATE, AI.Option.Ground.val.ALARM_STATE.GREEN)
+  end)
+  if B.cfg.unit_immortal then pcall(function() c:setCommand({ id = "SetImmortal", params = { value = true } }) end) end
+  if B.cfg.unit_invisible then pcall(function() c:setCommand({ id = "SetInvisible", params = { value = true } }) end) end
+end
 local function respawn(m, p)
+  if not B.units[m.id] then
+    local n = 0
+    for _ in pairs(B.units) do n = n + 1 end
+    if n >= B.cfg.unit_max_dcs then
+      if not B.unitCapLogged then B.unitCapLogged = true; log("mirrored units at unit_max_dcs (" .. n .. "); more are ignored") end
+      return
+    end
+  end
   local side = (m.side == "blue") and "blue" or "red"
-  local typ = (UNIT_TYPES[side] or {})[m.kind] or UNIT_TYPES[side].inf_team or "Infantry AK"
+  local types = UNIT_TYPES[side]
+  local typ = types[m.kind] or types.inf_team
+  if B.unitBad[typ] then typ = types.inf_team end
   local name = "AB_" .. tostring(m.id)
-  local country = (side == "blue") and country.id.USA or country.id.RUSSIA
-  coalition.addGroup(country, Group.Category.GROUND, {
+  local cid = (side == "blue") and country.id.USA or country.id.RUSSIA
+  local ok, err = pcall(coalition.addGroup, cid, Group.Category.GROUND, {
     name = name, task = "Ground Nothing",
     units = { { name = name .. "_1", type = typ, x = p.x, y = p.z, heading = math.rad(m.hdg or 0), skill = "Average" } },
   })
-  B.units[m.id] = { x = p.x, z = p.z, name = name }
+  if not ok then
+    if not B.unitBad[typ] then log("unit type '" .. typ .. "' failed (" .. tostring(err) .. "): check UNIT_TYPES") end
+    B.unitBad[typ] = true
+    return
+  end
+  setupUnit(name)
+  B.units[m.id] = { x = p.x, z = p.z, name = name, veh = VEHICLE_KINDS[m.kind] or false, tasked = -1, moving = false }
+end
+B.respawnUnit = respawn
+
+-- the route DCS's ground AI follows: from here to there at `spd` m/s, off road
+function B.unitRoute(from, to, spd)
+  local function wp(p) return { x = p.x, y = p.z, action = "Off Road", speed = spd, type = "Turning Point", speed_locked = true, ETA_locked = false } end
+  return { id = "Mission", params = { route = { points = { wp(from), wp(to) } } } }
 end
 
 function C.unit(m)
+  local c = B.cfg
   local p = pt(m)
   local u = B.units[m.id]
   if not u then return respawn(m, p) end
-  local dx, dz = p.x - u.x, p.z - u.z
-  if dx * dx + dz * dz > 100 * 100 then respawn(m, p) end   -- teleport; small moves ignored in v1
+  local g = Group.getByName(u.name)
+  local un = g and g.getUnit and g:getUnit(1)
+  if not (un and un:isExist()) then return respawn(m, p) end
+  local cur = un:getPoint()
+  local far = u.veh and c.unit_jump_veh or c.unit_jump_inf
+  local ex, ez = p.x - cur.x, p.z - cur.z
+  if ex * ex + ez * ez > far * far then return respawn(m, p) end
+  local to = (m.llat and m.llon) and pt({ lat = m.llat, lon = m.llon }) or p
+  local dx, dz = to.x - cur.x, to.z - cur.z
+  local d = math.sqrt(dx * dx + dz * dz)
+  local now = timer.getTime()
+  if d < c.unit_still_m then
+    if u.moving then                               -- arrived and Arma's unit is standing: stop here
+      g:getController():setTask(B.unitRoute(cur, cur, 0))
+      u.moving = false
+    end
+    return
+  end
+  if now - u.tasked < c.unit_retask_s then return end
+  local spd = math.max(0.5, math.min(u.veh and c.unit_max_veh or c.unit_max_inf, d / c.unit_lead_s))
+  g:getController():setTask(B.unitRoute(cur, to, spd))
+  u.tasked, u.moving = now, true
 end
 
 function C.unitgone(m)
@@ -385,30 +613,121 @@ function C.unitgone(m)
   if not u then return end
   local g = Group.getByName(u.name)
   if g then
-    if m.dead then
-      local un = g:getUnit(1)
-      if un then trigger.action.explosion(un:getPoint(), 30) end
-    else
-      g:destroy()
+    local un = g.getUnit and g:getUnit(1)
+    if m.dead and u.veh and un and un:isExist() then
+      -- a destroyed Arma vehicle: a burning wreck's smoke where it was (DCS can't leave the wreck itself)
+      pcall(trigger.action.effectSmokeBig, un:getPoint(), 1, 0.5)
     end
+    g:destroy()
   end
   B.units[m.id] = nil
 end
 
+-- An Arma building near the aircraft. Placed only if DCS has none of its own there.
+B.statics = B.statics or { n = 0, done = {}, bad = {} }
+function B.dcsHasBuilding(p, r)
+  local found = false
+  if not (world.searchObjects and Object and Object.Category and world.VolumeType) then return false end
+  world.searchObjects(Object.Category.SCENERY, { id = world.VolumeType.SPHERE, params = { point = p, radius = r } }, function()
+    found = true
+    return false
+  end)
+  return found
+end
 function C.static(m)
+  local S = B.statics
+  if S.done[m.id] or S.n >= B.cfg.static_max then return end
+  S.done[m.id] = true
   local p = pt(m)
-  local kinds = { bldg_small = "Shop", bldg_large = "Garage A", wall = "Block" }   -- placeholders, check in the editor
-  coalition.addStaticObject(country.id.RUSSIA, {
-    name = "ABS_" .. tostring(m.id), type = kinds[m.kind] or "Shop", x = p.x, y = p.z, heading = math.rad(m.hdg or 0),
+  local r = math.max(tonumber(m.len) or 10, tonumber(m.wid) or 10) / 2 + 3
+  if B.dcsHasBuilding(p, r) then return end
+  local typ = B.cfg.static_types[m.kind] or B.cfg.static_types.bldg_small
+  if S.bad[typ] then return end
+  local cid = B.cfg.static_country or (country.id.UN_PEACEKEEPERS) or country.id.USA
+  local ok, err = pcall(coalition.addStaticObject, cid, {
+    name = "ABS_" .. tostring(m.id), type = typ, category = "Fortifications",
+    x = p.x, y = p.z, heading = math.rad(m.hdg or 0),
   })
+  if ok then
+    S.n = S.n + 1
+  else
+    S.bad[typ] = true
+    log("static type '" .. typ .. "' failed (" .. tostring(err) .. "): check static_types")
+  end
+end
+
+-- DCS's own buildings near the aircraft, to Arma, 20 at a time (one datagram)
+B.bldgSent = B.bldgSent or {}
+function B.tickBldg(_, t)
+  local p = pilot()
+  if p and world.searchObjects then
+    local c = p:getPoint()
+    local batch = {}
+    local function flush()
+      if #batch > 0 then B.emit({ t = "bldg", pts = batch }); batch = {} end
+    end
+    world.searchObjects(Object.Category.SCENERY, { id = world.VolumeType.SPHERE, params = { point = c, radius = B.cfg.bldg_scan_m } }, function(o)
+      local ok, key = pcall(function() return o:getName() end)
+      key = ok and key or tostring(o)
+      if not B.bldgSent[key] then
+        B.bldgSent[key] = true
+        local d = o.getDesc and o:getDesc() or {}
+        local h = (d.box and d.box.max and d.box.min) and (d.box.max.y - d.box.min.y) or 0
+        if h >= B.cfg.bldg_min_h then
+          local q = o:getPoint()
+          local lat, lon = ll(q)
+          batch[#batch + 1] = { lat, lon, math.floor(h + 0.5) }
+          if #batch >= 20 then flush() end
+        end
+      end
+      return true
+    end)
+    flush()
+  end
+  return t + B.cfg.bldg_every
 end
 
 B.commands = C
 
+-- what each command needs, so a broken message is refused with the field named (the DLL already
+-- checks what it converts; this catches a mismatch between versions or a hand-made message)
+-- (laser, IR and strobe without an id are the JTAC's own)
+local NEEDS = {
+  laser = { "lat", "lon" }, ir = { "lat", "lon" }, strobe = { "lat", "lon" }, smoke = { "lat", "lon" },
+  unit = { "id", "lat", "lon" }, unitgone = { "id" }, static = { "id", "lat", "lon" },
+}
+local NUMERIC = { lat = true, lon = true, llat = true, llon = true, h = true, hdg = true, code = true, dmg = true }
+function B.checkFields(m)
+  for _, k in ipairs(NEEDS[m.t] or {}) do
+    if m[k] == nil then return "no " .. k end
+  end
+  for k in pairs(NUMERIC) do
+    local v = m[k]
+    if v ~= nil and (type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge) then return k .. " is not a number" end
+  end
+  if m.id ~= nil and type(m.id) ~= "string" and type(m.id) ~= "number" then return "id is a " .. type(m.id) end
+  return nil
+end
+
 function B.cmd(m)
   if type(m) ~= "table" or not m.t then return end
+  local now = timer.getTime()
+  if B.linkLost then
+    B.linkLost = false
+    trigger.action.outTextForCoalition(coalition.side.BLUE, string.format("ARMA LINK BACK after %d s", math.floor(now - (B.lastArma or now))), 8)
+    log("link back")
+  elseif not B.lastArma then
+    trigger.action.outTextForCoalition(coalition.side.BLUE, "ARMA LINK UP", 5)
+  end
+  B.lastArma = now
   local f = C[m.t]
   if not f then log("unknown command " .. tostring(m.t)); return end
+  local bad = B.checkFields(m)
+  if bad then
+    B.badFields = (B.badFields or 0) + 1
+    if B.badFields <= 20 or B.badFields % 100 == 0 then log("command " .. tostring(m.t) .. " refused: " .. bad .. " (" .. B.badFields .. " so far)") end
+    return
+  end
   local ok, err = pcall(f, m)
   if not ok then log("command " .. m.t .. " failed: " .. tostring(err)) end
 end
@@ -417,11 +736,16 @@ end
 
 function B.tickIn(_, t)
   if not B.udp_in then return nil end
-  for _ = 1, 50 do
+  for _ = 1, B.cfg.in_per_tick do
     local data = B.udp_in:receive()
     if not data then break end
     local ok, m = pcall(B.decode, data)
-    if ok and m then B.cmd(m) end
+    if ok and m then
+      B.cmd(m)
+    else
+      B.badIn = (B.badIn or 0) + 1
+      if B.badIn == 1 or B.badIn % 100 == 0 then log("message from Arma not understood (" .. B.badIn .. " so far): " .. tostring(m) .. " | " .. tostring(data):sub(1, 120)) end
+    end
   end
   return t + 0.05
 end
@@ -494,7 +818,7 @@ function B.start()
       local okb = B.udp_in:setsockname("*", B.cfg.port_in)
       if okb then
         B.mode = "direct"
-        timer.scheduleFunction(B.tickIn, nil, timer.getTime() + 1)
+        timer.scheduleFunction(guarded("in", B.tickIn), nil, timer.getTime() + 1)
       else
         B.udp_in = nil
         B.mode = "direct"
@@ -502,10 +826,53 @@ function B.start()
       end
     end
   end
+  -- an error for one event is counted and logged with the event, never silent
+  local rawOnEvent = H.onEvent
+  local evErrors = 0
+  function H:onEvent(e)
+    local ok, err = pcall(rawOnEvent, self, e)
+    if not ok then
+      evErrors = evErrors + 1
+      if evErrors == 1 or evErrors % 100 == 0 then log("event " .. tostring(e and e.id) .. " failed (" .. evErrors .. " so far): " .. tostring(err)) end
+    end
+  end
   world.addEventHandler(H)
-  timer.scheduleFunction(B.tickWeapons, nil, timer.getTime() + 1)
-  timer.scheduleFunction(B.tickStrobe, nil, timer.getTime() + 1)
+  timer.scheduleFunction(guarded("weapons", B.tickWeapons), nil, timer.getTime() + 1)
+  timer.scheduleFunction(guarded("strobe", B.tickStrobe), nil, timer.getTime() + 1)
+  timer.scheduleFunction(guarded("mission", B.tickMission), nil, timer.getTime() + 1)
+  timer.scheduleFunction(guarded("bldg", B.tickBldg), nil, timer.getTime() + 5)
+  timer.scheduleFunction(guarded("link", B.tickLink), nil, timer.getTime() + 2)
   log("started, transport = " .. B.mode)
+  -- on screen, so a missing piece shows at once instead of failing silently
+  local how = B.mode == "direct" and string.format("sending to %s:%d, listening on %d", B.cfg.host, B.cfg.port_out, B.cfg.port_in)
+    or "hook transport: needs Scripts\\Hooks\\ArmaBridge.lua installed"
+  trigger.action.outTextForCoalition(coalition.side.BLUE, "Arma bridge mission script running (" .. how .. "). Waiting for Arma...", 15)
+end
+
+-- Which DCS map is loaded (only the mission environment knows), every 30 s so Arma hears it
+-- whenever it starts. Arma warns if it isn't the map the bridge is calibrated for.
+function B.tickMission(_, t)
+  local map = env and env.mission and env.mission.theatre or "?"
+  -- `up` goes back to ~0 when the mission restarts (Arma resends its units and buildings);
+  -- `lag` lets Arma send fewer mirrored units when DCS is struggling
+  B.emit({ t = "mission", map = tostring(map), up = timer.getTime(), lag = B.lagMax or 0 })
+  B.lagMax = 0
+  return t + 5
+end
+
+-- Arma's heartbeat (every 2 s) or any other message keeps this quiet; silence = link lost
+function C.hb(m) end
+function B.tickLink(_, t)
+  local now = timer.getTime()
+  if B.lastArma then
+    local gap = now - B.lastArma
+    if gap > B.cfg.link_lost_s and not B.linkLost then
+      B.linkLost = true
+      trigger.action.outTextForCoalition(coalition.side.BLUE, "ARMA LINK LOST: nothing from Arma for " .. math.floor(gap) .. " s", 10)
+      log("link lost")
+    end
+  end
+  return t + 2
 end
 
 B.start()

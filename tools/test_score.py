@@ -78,6 +78,16 @@ class Score(unittest.TestCase):
         self.assertEqual(dc.issues, [])
         self.assertTrue(any("danger close" in n for n in dc.notes))
 
+    def test_who_killed_the_friendly(self):
+        # An enemy rifleman's kill is not fratricide; a kill by the jet (its pilot as instigator) is,
+        # even far from any logged impact. Every soldier class contains "r_F", which an old pattern matched.
+        far = "x=1000.0;y=1000.0"
+        rifle = BASE + [f"[SCN]|500.0|KILLED|id=F1;cat=friendly;class=B_Soldier_F;{far};by=O_Soldier_AR_F;inst=O_Soldier_AR_F;by_player=false"]
+        self.assertEqual(score.analyse(score.parse(rpt(rifle)))["frat"], [])
+        for jet in ("B_Plane_CAS_01_dynamicLoadout_F", "B_Heli_Attack_01_dynamicLoadout_F", "RHS_AH64D", "RHS_A10"):
+            air = BASE + [f"[SCN]|500.0|KILLED|id=F1;cat=friendly;class=B_Soldier_F;{far};by={jet};inst=B_Pilot_F;by_player=false"]
+            self.assertEqual(len(score.analyse(score.parse(rpt(air)))["frat"]), 1, jet)
+
     def test_laser_dropped(self):
         lines = [l for l in BASE if "LASER" not in l or int(l.split("|")[1].split(".")[0]) < 322]
         R = score.analyse(score.parse(rpt(lines)))

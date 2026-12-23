@@ -149,17 +149,33 @@ def radio_filter(samples, rate):
     return (y / 0.6 * 0.8 * 32767).astype(np.int16)
 
 
-def event_listener(q):
+def bind_events():
+    """The port Arma's events come in on. Bound up front so a clash (a second copy of the pilot
+    running) is a clear message at start, not a listener that quietly never hears Arma."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.bind(("127.0.0.1", EVENT_PORT))
+    try:
+        s.bind(("127.0.0.1", EVENT_PORT))
+    except OSError as e:
+        print(f"  ERROR: can't listen for Arma on UDP {EVENT_PORT} ({e}). Is another AI Pilot window open? Close it and start again.")
+        raise SystemExit(1)
+    return s
+
+
+def event_listener(q, s):
+    bad = 0
     while True:
-        data, _ = s.recvfrom(65536)
         try:
+            data, _ = s.recvfrom(65536)
             msg = json.loads(data.decode())
-            if msg.get("t") in ("cas_event", "isr_event"):
+            if isinstance(msg, dict) and msg.get("t") in ("cas_event", "isr_event"):
                 q.put(("event", msg.get("ev"), msg.get("data"), msg.get("t")))
-        except ValueError:
-            pass
+        except (ValueError, UnicodeDecodeError) as e:
+            bad += 1
+            if bad == 1 or bad % 100 == 0:
+                print(f"  (message from Arma not understood, {bad} so far: {e})")
+        except OSError as e:   # Windows reports some ICMP errors on recv; keep listening
+            print(f"  (Arma link: {e})")
+            time.sleep(0.2)
 
 
 class FakeArma:
@@ -240,7 +256,7 @@ def main():
                     fake.on_send(p)
         out.run = run_and_fake
     else:
-        threading.Thread(target=event_listener, args=(q,), daemon=True).start()
+        threading.Thread(target=event_listener, args=(q, bind_events()), daemon=True).start()
 
     if a.isr:
         print(f"ISR mode: calls go to {a.isr_callsign}. Start with '{a.isr_callsign}, launch'.")
@@ -257,7 +273,7 @@ def main():
         threading.Thread(target=reader, daemon=True).start()
         print("Type JTAC calls (Ctrl+Z / Ctrl+D to quit).")
     else:
-        threading.Thread(target=live_ptt, args=(a, q), daemon=True).start()
+        threading.Thread(target=live_ptt_safe, args=(a, q), daemon=True).start()
         print(f"Hold [{a.ptt}] to talk.")
 
     while True:
@@ -283,12 +299,31 @@ def main():
                 if words:
                     out.run([("say", f"{a.isr_callsign}, {words}"), ("log", {"isr": x, **(data or {})})])
             continue
-        if kind == "say" and x:
-            print(f"JTAC: {x}")
-            out.run(pilot.hear(x), reply=True)
-        elif kind == "event" and src == "cas_event":
-            out.run(pilot.event(x, data))
-        out.run(pilot.tick())
+        try:
+            if kind == "say" and x:
+                print(f"JTAC: {x}")
+                out.run(pilot.hear(x), reply=True)
+            elif kind == "event" and src == "cas_event":
+                out.run(pilot.event(x, data))
+            out.run(pilot.tick())
+        except Exception:   # one bad call or event must not end the session; the log says what broke
+            import traceback
+            err = traceback.format_exc()
+            print("  (pilot error, session continues)\n" + err)
+            out.run([("log", {"error": err.strip().splitlines()[-1], "kind": kind, "x": x})])
+
+
+def live_ptt_safe(a, q):
+    """Push-to-talk, but a missing microphone or package says so instead of silently doing nothing."""
+    while True:
+        try:
+            live_ptt(a, q)
+        except ImportError as e:
+            print(f"  ERROR: push-to-talk needs a package that isn't installed ({e}). Run install\\Install Long Haul.bat, or use --text.")
+            return
+        except Exception as e:
+            print(f"  ERROR in push-to-talk ({type(e).__name__}: {e}). Check the microphone; trying again in 5 s.")
+            time.sleep(5)
 
 
 def live_ptt(a, q):

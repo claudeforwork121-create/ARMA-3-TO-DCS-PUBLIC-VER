@@ -29,16 +29,21 @@ def parse(text):
     elif re.search(r"\borbit\b", n):
         task = {"cmd": "orbit"}
         task.update(_where(n))
-        m = re.search(r"\bradius (\d+)( ?k| kilometers?)?\b", n)
+        # "radius 1500", or just a distance: "orbit 500 meters", "orbit 1 k" (a height needs angels / feet)
+        # (a grid's zone and square come out first: "37 M L M ..." is a grid, not 37 metres)
+        bare = re.sub(r"\b\d{1,2} ?[a-z] ?[a-z] ?[a-z]\b", " ", n, flags=re.I)
+        m = re.search(r"\bradius (\d+)( ?k| kilometers?)?\b", n) or \
+            re.search(r"\b(\d+) ?(k|km|kilometers?|m|meters?|metres?)\b(?! ?(?:feet|ft|agl|altitude))", bare, re.I)
         if m:
-            task["radius"] = int(m.group(1)) * (1000 if m.group(2) else 1)
+            k = (m.group(2) or "").strip()
+            task["radius"] = int(m.group(1)) * (1000 if k.startswith("k") else 1)
         m = re.search(r"\bangels (\d+)\b", n)
         if m:
             task["alt"] = round(int(m.group(1)) * 1000 * FT)
         m = re.search(r"\b(?:altitude|at) (\d{3,5}) ?(?:feet|ft)\b", n)
         if m:
             task["alt"] = round(int(m.group(1)) * FT)
-    elif re.search(r"\bslew\b", n):
+    elif re.search(r"\bslew\b|\beyes on\b|\blook at\b", n):
         w = _where(n)
         if not w:
             return None, "say again the slew point."
@@ -78,7 +83,7 @@ READBACK = {
 
 def event_words(ev, data):
     """isr_event from Arma -> what the drone operator says."""
-    d = data or {}
+    d = data if isinstance(data, dict) else {}   # another script version's data must not raise
     if ev == "up":
         if d.get("already"):
             return "already up."

@@ -194,6 +194,17 @@ def laser_code_ok(code):
             and s[2] in "12345678" and s[3] in "12345678")
 
 
+def ord_of(n):
+    """The ordnance a JTAC asked for, from normalised text: "gun", "lgb", "bomb" or None."""
+    if re.search(r"\b(?:guns?(?: run)?|strafe|strafing|30 m m|thirty mike mike|30 mm)\b", n, re.I) and not re.search(r"\bno guns?\b", n, re.I):
+        return "gun"
+    if re.search(r"\b(?:g ?b ?u[ -]?(?:12|10|54|38|49)|laser guided(?: bomb)?|l ?g ?b)\b", n, re.I):
+        return "lgb"
+    if re.search(r"\b(?:m(?:ar)?k[ -]?8[24]|unguided|dumb bombs?|general purpose|g ?p bombs?|slick)\b", n, re.I):
+        return "bomb"
+    return None
+
+
 def parse_nineline(text):
     """Parse a full 9-line transmission. Returns (fields, missing_line_numbers, notes)."""
     n = normalize(text)
@@ -283,6 +294,12 @@ def parse_nineline(text):
         r["ttt_min"] = int(m.group(1))
     if r:
         f["restr"] = r
+
+    # ordnance, usually in the remarks: Arma's attack reads "ord" (lgb, bomb, gun); without it the
+    # pilot drops an LGB on a laser mark and a plain bomb otherwise
+    o = ord_of(n)
+    if o:
+        f["ord"] = o
 
     have = {1: "ip", 2: "hdg", 3: "dist_nm", 4: "elev_ft", 5: "tgt", 6: "grid", 7: "mark",
             8: "friendlies", 9: "egress"}

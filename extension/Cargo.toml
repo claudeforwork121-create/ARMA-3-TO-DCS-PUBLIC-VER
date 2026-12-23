@@ -1,6 +1,6 @@
 [package]
 name = "bridge"
-version = "0.1.0"
+version = "0.3.0"
 edition = "2021"
 description = "DCS <-> Arma 3 bridge extension (Phase 1): UDP both ways, transform, weapon map"
 

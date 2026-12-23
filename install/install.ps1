@@ -225,9 +225,42 @@ Step "Bridge extension and the @long_haul mod"
 $rel = "https://github.com/$Repo/releases/download/latest"
 $tmp = Join-Path $env:TEMP "lh_install_$(Get-Random)"
 New-Item -ItemType Directory -Force $tmp | Out-Null
+# the DLL version these scripts need (extension\Cargo.toml); CI writes "version X" into BUILD.txt
+$NeedDll = $null
+$cargo = Join-Path $Root 'extension\Cargo.toml'
+if (Test-Path $cargo) { $NeedDll = ([regex]::Match((Get-Content $cargo -Raw), '(?m)^version\s*=\s*"([^"]+)"')).Groups[1].Value }
+function Get-ZipDllVersion($zipPath) {
+    try {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+        $za = [IO.Compression.ZipFile]::OpenRead($zipPath)
+        try {
+            $e = $za.Entries | Where-Object { $_.Name -eq 'BUILD.txt' } | Select-Object -First 1
+            if (-not $e) { return $null }
+            $r = New-Object IO.StreamReader($e.Open()); $t = $r.ReadToEnd(); $r.Close()
+            $m = [regex]::Match($t, 'version (\S+)'); if ($m.Success) { return $m.Groups[1].Value } else { return $null }
+        } finally { $za.Dispose() }
+    } catch { return $null }
+}
 foreach ($pkg in 'bridge-dll-windows', 'long-haul-mod') {
     $z = Join-Path $tmp "$pkg.zip"
-    if (-not (Get-File "$rel/$pkg.zip" $z)) {
+    $got = Get-File "$rel/$pkg.zip" $z
+    if ($pkg -eq 'bridge-dll-windows' -and $NeedDll) {
+        $v = if ($got) { Get-ZipDllVersion $z } else { $null }
+        if ($v -ne $NeedDll) {
+            # the release is from another repo or older: a matching build you downloaded yourself wins
+            $match = $null
+            foreach ($d in $SearchDirs) {
+                foreach ($f in Get-ChildItem -Path $d -Filter "$pkg*.zip" -File -Recurse -Depth 2 -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending) {
+                    if ((Get-ZipDllVersion $f.FullName) -eq $NeedDll) { $match = $f.FullName; break }
+                }
+                if ($match) { break }
+            }
+            if ($match) { Copy-Item $match $z -Force; $got = $true; Info "using $match (DLL version $NeedDll)" }
+            elseif ($got -and -not $v) { Info "the bridge DLL from github.com/$Repo doesn't say its version (an older build); if it is older than $NeedDll the bridge says so in game" }
+            elseif ($got) { Warn "The bridge DLL from github.com/$Repo is version $v, but these scripts need $NeedDll. Download bridge-dll-windows.zip from the Actions run of the repo this folder came from into Downloads, then run this again. Until then some DCS data won't come across (the bridge says so in game)." }
+        } else { Info "bridge DLL version $v matches these scripts" }
+    }
+    if (-not $got) {
         $l = Find-Local "$pkg*.zip"
         if ($l) { Copy-Item $l $z; Info "using $l" } else { Warn "$pkg.zip: no download and no copy in Downloads. Get it from github.com/$Repo (Releases or Actions)."; continue }
     }
@@ -349,9 +382,11 @@ $files = [ordered]@{
     'AI Pilot.bat' = "@echo off`r`ntitle AI Pilot - hold Caps Lock to talk`r`ncd /d `"$Root\voice`"`r`n$pyq service.py$voiceArgs --ptt `"caps lock`"`r`npause`r`n"
     'AI Pilot - drone (buddy night).bat' = "@echo off`r`ntitle AI Pilot - ISR drone - hold Caps Lock to talk`r`ncd /d `"$Root\voice`"`r`n$pyq service.py --isr$voiceArgs --ptt `"caps lock`"`r`npause`r`n"
     'Practice (no Arma).bat' = "@echo off`r`ntitle Practice - type your calls`r`ncd /d `"$Root\voice`"`r`n$pyq service.py --text --fake-arma$voiceArgs`r`npause`r`n"
-    'Debrief last session.bat' = "@echo off`r`ncd /d `"$Root`"`r`nfor /f `"delims=`" %%f in ('dir /b /od `"%LOCALAPPDATA%\Arma 3\*.rpt`"') do set RPT=%%f`r`n$pyq tools\cas_score.py `"%LOCALAPPDATA%\Arma 3\%RPT%`" --voice-log voice\cas_log.txt`r`npause`r`n"
+    'Debrief last session.bat' = "@echo off`r`ncd /d `"$Root`"`r`nfor /f `"delims=`" %%f in ('dir /b /od `"%LOCALAPPDATA%\Arma 3\*.rpt`"') do set RPT=%%f`r`nif not defined RPT (echo No Arma log yet: play a session first. & pause & exit /b 1)`r`n$pyq tools\cas_score.py `"%LOCALAPPDATA%\Arma 3\%RPT%`" --voice-log voice\cas_log.txt`r`npause`r`n"
 }
 foreach ($k in $files.Keys) {
+    # batch files are ASCII here: a letter outside A-Z in a folder name would become "?" and break the launcher
+    if ($files[$k] -match '[^\x00-\x7F]') { Warn "$k uses a folder with a non-English letter in its name; it may not start. Move the repo (or Arma) to a plain folder name and run this again." }
     Set-Content -Path (Join-Path $LaunchDir $k) -Value $files[$k] -Encoding ASCII
     Set-Content -Path (Join-Path $Root $k) -Value $files[$k] -Encoding ASCII
 }
