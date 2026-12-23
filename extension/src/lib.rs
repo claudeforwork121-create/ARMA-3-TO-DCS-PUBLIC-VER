@@ -96,13 +96,26 @@ fn start_inner(ctx: Context, dir: String, listen: u16, dcs_host: String, dcs_por
         Some(a) => a,
         None => return format!("error: bad DCS address {dcs_host}:{dcs_port}"),
     };
+    // optional TAK feed: tak.json next to transform.json; a broken file is reported, not fatal
+    let tak_path = base.join("tak.json");
+    let (tak, tak_note) = match std::fs::read_to_string(&tak_path) {
+        Err(_) => (None, String::new()),
+        Ok(txt) => match bridge_core::cot::TakConfig::parse(&txt).and_then(|c| bridge_core::cot::CotSender::new(c).map_err(|e| e.to_string())) {
+            Ok(c) => {
+                let n = format!(", TAK feed to {}", c.cfg.target);
+                (Some(c), n)
+            }
+            Err(e) => (None, format!(", TAK feed off ({e})")),
+        },
+    };
     match net::Bridge::start(listen, dcs, tf, wm, move |f, d| {
         let _ = ctx.callback_data("bridge", f, d);
     }) {
         Ok(b) => {
             let port = b.local_port;
+            b.set_cot(tak);
             *g = Some(b);
-            format!("ok: listening on udp {port}, sending to {dcs}{}", if restarted { " (restarted for this mission)" } else { "" })
+            format!("ok: listening on udp {port}, sending to {dcs}{tak_note}{}", if restarted { " (restarted for this mission)" } else { "" })
         }
         Err(e) => format!("error: {e}"),
     }

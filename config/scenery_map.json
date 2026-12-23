@@ -1,0 +1,14 @@
+{
+  "_notes": "DCS scenery type -> Arma model for tools/scenery_to_tb.py (matching map, docs/design/matching-map.md). Every model path below is a starting guess: VERIFY in Terrain Builder's library. Fill 'types' from the most common names in scenery.csv.",
+  "types": {},
+  "contains": {
+    "wall": "a3\\structures_f\\walls\\stone_8m_f.p3d",
+    "fence": "a3\\structures_f\\walls\\mil_wiredfence_f.p3d"
+  },
+  "by_size": [
+    { "model": "a3\\structures_f\\households\\house_shop01\\i_shop_01_v1_f.p3d", "len": 10, "wid": 8 },
+    { "model": "a3\\structures_f\\households\\house_small01\\i_house_small_01_v1_f.p3d", "len": 12, "wid": 9 },
+    { "model": "a3\\structures_f\\households\\house_big01\\i_house_big_01_v1_f.p3d", "len": 17, "wid": 13 },
+    { "model": "a3\\structures_f\\ind_shed\\shed_big_f.p3d", "len": 30, "wid": 20 }
+  ]
+}

@@ -43,12 +43,29 @@ if (isNil "bridge_cfg") then {
         ["airframes", createHashMapFromArray [
             ["AH-64D_BLK_II", ["RHS_AH64D|B_Heli_Attack_01_dynamicLoadout_F", "RHS_AH64D|B_Heli_Attack_01_dynamicLoadout_F", "ATTACK 11"]],  // VERIFY RHS class name (job 17)
             ["A-10C_2", ["RHS_A10|B_Plane_CAS_01_dynamicLoadout_F", "RHS_A10|B_Plane_CAS_01_dynamicLoadout_F", "HAWG 11"]],                 // VERIFY RHS class name (job 17)
-            ["A-10C", ["RHS_A10|B_Plane_CAS_01_dynamicLoadout_F", "RHS_A10|B_Plane_CAS_01_dynamicLoadout_F", "HAWG 11"]]
+            ["A-10C", ["RHS_A10|B_Plane_CAS_01_dynamicLoadout_F", "RHS_A10|B_Plane_CAS_01_dynamicLoadout_F", "HAWG 11"]],
+            // 4th field true = ride-along: one boardable Arma helicopter, no local stand-in (design/radio-srs.md B3).
+            // DCS type names VERIFY (Mission Editor / HELLO line); RHS MELB class names VERIFY; vanilla MH-9 / AH-9 fall back.
+            ["MH-6J", ["RHS_MELB_MH6M|B_Heli_Light_01_F", "RHS_MELB_MH6M|B_Heli_Light_01_F", "SWORD 11", true]],              // community mod (Tobsen, Eightball)
+            ["OH58D", ["RHS_MELB_MH6M|B_Heli_Light_01_F", "RHS_MELB_MH6M|B_Heli_Light_01_F", "OUTLAW 41", true]],             // Kiowa shown as a Little Bird so players can ride, as the rival setup does
+            ["AH-6J", ["RHS_MELB_AH6M|B_Heli_Light_01_dynamicLoadout_F", "RHS_MELB_AH6M|B_Heli_Light_01_dynamicLoadout_F", "SWORD 21", false]]
         ]],
         ["callsign", "HAWG 11"],
         ["dcs_map", "Caucasus"],                              // DCS map transform.json was calibrated for ("" = don't check)
         ["dll_min", "0.3.0"],                                 // oldest bridge_x64.dll these scripts work with (extension\Cargo.toml version)
         ["shadow_visible", false],                            // true: the shadow is the aircraft players see (if hidden ones can't be hit: job 17)
+        // ride-along helicopters (design/radio-srs.md Part B): airframes with ride = true in the table above
+        // laser safety zone (JP 3-09.3 Ch V, Fig V-13): a 20 deg fan at the target, 10 deg either side of the
+        // target-to-designator line. A run-in inside it can make the bomb guide on the designator.
+        ["laser_safety", true],
+        ["laser_safety_deg", 10],
+        ["laser_attack_deg", 60],                             // the optimal attack zone: 60 deg either side
+        ["laser_safety_km", 10],                              // only aircraft inbound within this range
+        ["laser_safety_every_s", 20],                         // at most one warning per designator this often
+        ["ride", true],                                       // false: never make boardable helicopters
+        ["ride_air_agl", 1.5],                                // above this (m) the doors are shut: nobody gets in or out
+        ["ride_land_agl", 0.5],                               // below this and nearly still: landed, sat on Arma's ground
+        ["ride_hold_s", 10],                                  // DCS silent this long with people aboard: the Arma crew lands it
         ["hit_rate", 30],                                     // most hits a second passed to DCS
         ["turret_clear_m", 12],                               // 30 mm rounds start this far out along the barrel (clear of the rotor)
         ["snd_delay", true],                                  // sounds arrive late by distance / 343 m/s
@@ -123,6 +140,34 @@ bridge_fnc_classFor = {
     if (_c isEqualTo []) then { _def } else { _c select 0 }
 };
 
+// is the current DCS airframe a ride-along helicopter (4th field of its airframes entry)?
+bridge_fnc_rideFor = {
+    (bridge_cfg getOrDefault ["ride", true]) && {
+        (((bridge_cfg getOrDefault ["airframes", createHashMap]) getOrDefault [missionNamespace getVariable ["bridge_airframe", ""], []]) param [3, false])
+    }
+};
+
+// ride-along state from DCS height above ground (m), ground speed (m/s) and update age (s):
+// "lost" (DCS silent too long), "landed", "low" (hovering near the ground: doors open) or "air"
+bridge_fnc_rideState = {
+    params ["_agl", "_spd", "_age", ["_land", 0.5], ["_air", 1.5], ["_hold", 10]];
+    if (_age > _hold) exitWith { "lost" };
+    if (_agl < _land && { _spd < 0.5 }) exitWith { "landed" };
+    if (_agl < _air) exitWith { "low" };
+    "air"
+};
+
+// where the aircraft is attacking from, against a ground laser (JP 3-09.3 Fig V-13).
+// Positions [x, y(, z)]. Returns [offset deg between target->designator and target->aircraft, zone]
+// with zone "safety" (inside +-safe), "attack" (inside +-attack) or "outside".
+bridge_fnc_laserZone = {
+    params ["_tgt", "_des", "_air", ["_safe", 10], ["_attack", 60]];
+    private _bD = ((_des select 0) - (_tgt select 0)) atan2 ((_des select 1) - (_tgt select 1));
+    private _bA = ((_air select 0) - (_tgt select 0)) atan2 ((_air select 1) - (_tgt select 1));
+    private _off = abs ((((_bA - _bD) mod 360) + 540) mod 360 - 180);
+    [_off, ["outside", ["attack", "safety"] select (_off <= _safe)] select (_off <= _attack)]
+};
+
 // how far ahead to carry a state: never more than predict_max_s, so a pause in DCS or a lost
 // link leaves the aircraft where it was last seen instead of flying it off along its old velocity
 bridge_fnc_age = {
@@ -181,6 +226,7 @@ if (isServer) then {
     bridge_sight = [0, 0, false, -1e9];   // [azimuth, elevation, laser on, time received]: DCS sight (TADS)
     bridge_visIds = createHashMap;  // DCS weapon id -> category, for weapons drawn in flight
     bridge_airframe = "";
+    bridge_air = createHashMap;   // other DCS player aircraft by unit id -> [callsign, airframe, x, y, alt, heading, vel, received]
     bridge_hitWin = [0, 0];         // [window start, hits in it] for hit_rate
     bridge_bldgTypes = ["BUILDING", "HOUSE", "CHURCH", "CHAPEL", "FUEL STATION", "HOSPITAL", "TOWER", "LIGHTHOUSE", "VIEW-TOWER", "WATERTOWER", "BUNKER", "FORTRESS"];
     bridge_bldgSent = createHashMap;
@@ -363,7 +409,21 @@ if (isServer) then {
                 publicVariable "bridge_gunAmmo";
                 ["GUN", [["on", _on], ["weapon", _type], ["ammo", bridge_gunAmmo]]] call bridge_log;
             };
-            case "jetdead": { ["JETDEAD", [["cause", _d select 0]]] call bridge_log; bridge_gunOn = false; publicVariable "bridge_gunOn"; };
+            case "air": {
+                // another player aircraft on the DCS server (server telemetry): kept for later use, logged once
+                _d params ["_uid", "_cs", "_af", "_ax", "_ay", "_alt", "_ah", "_av"];
+                if !(_uid in bridge_air) then { ["AIR", [["uid", _uid], ["callsign", _cs], ["airframe", _af]]] call bridge_log; };
+                bridge_air set [_uid, [_cs, _af, _ax, _ay, _alt, _ah, _av, time]];
+            };
+            case "jetdead": {
+                ["JETDEAD", [["cause", _d select 0]]] call bridge_log; bridge_gunOn = false; publicVariable "bridge_gunOn";
+                // a ride-along helicopter lost in DCS is lost in Arma too, with what that means for anyone aboard
+                if (!isNull bridge_shadowJet && { alive bridge_shadowJet } && { bridge_shadowJet getVariable ["bridge_ride", false] }) then {
+                    ["RIDE_LOST", [["aboard", count ((crew bridge_shadowJet) - (bridge_shadowJet getVariable ["bridge_ownCrew", []]))]]] call bridge_log;
+                    bridge_shadowJet setDamage 1;
+                    bridge_rideDeadAt = time;
+                };
+            };
             case "hello": {
                 private _af = _d select 2;
                 _d params ["", "", "", "", ["_dver", ""], ["_cal", ""]];
@@ -385,7 +445,8 @@ if (isServer) then {
                     bridge_airframe = _af;
                     publicVariable "bridge_airframe";                     // clients swap their stand-in
                     ["HELLO", [["pilot", _d select 1], ["airframe", _af], ["standin", 0 call bridge_fnc_classFor], ["shadow", 1 call bridge_fnc_classFor]]] call bridge_log;
-                    if (!isNull bridge_shadowJet && { typeOf bridge_shadowJet != (1 call bridge_fnc_classFor) }) then { [] spawn bridge_fnc_shadowMake; };
+                    if ((!isNull bridge_shadowJet && { typeOf bridge_shadowJet != (1 call bridge_fnc_classFor) || { (bridge_shadowJet getVariable ["bridge_ride", false]) != (call bridge_fnc_rideFor) } })
+                        || { isNull bridge_shadowJet && { call bridge_fnc_rideFor } && { count bridge_jetState > 0 } }) then { [] spawn bridge_fnc_shadowMake; };
                 };
             };
             case "mission": {
@@ -522,6 +583,30 @@ if (isServer) then {
         };
     };
 
+    // A DCS aircraft running in along a ground laser's line: warn the pilot (DCS notice) and the designator.
+    bridge_laserWarned = createHashMap;   // designator name -> time of last warning
+    bridge_fnc_laserSafety = {
+        params ["_u", "_tgt", "_code"];
+        if (count bridge_jetState == 0 || { time - (bridge_jetState select 12) > 2 }) exitWith {};
+        private _st = bridge_jetState;
+        private _air = [_st select 1, _st select 2];
+        private _vel = _st select 7;
+        private _to = [(_tgt select 0) - (_air select 0), (_tgt select 1) - (_air select 1)];
+        private _dist = vectorMagnitude (_to + [0]);
+        private _gs = vectorMagnitude [_vel select 0, _vel select 1, 0];
+        // inbound: within range, moving, and closing on the target
+        if (_dist > 1000 * (bridge_cfg get "laser_safety_km") || { _gs < 15 } || { ((_vel select 0) * (_to select 0) + (_vel select 1) * (_to select 1)) <= 0 }) exitWith {};
+        ([_tgt, getPosASL _u, _air, bridge_cfg get "laser_safety_deg", bridge_cfg get "laser_attack_deg"] call bridge_fnc_laserZone) params ["_off", "_zone"];
+        if (_zone != "safety") exitWith {};
+        private _id = name _u;
+        if (time - (bridge_laserWarned getOrDefault [_id, -1e9]) < (bridge_cfg get "laser_safety_every_s")) exitWith {};
+        bridge_laserWarned set [_id, time];
+        private _cs = ((bridge_cfg getOrDefault ["airframes", createHashMap]) getOrDefault [bridge_airframe, []]) param [2, bridge_cfg get "callsign"];
+        [format ["LASER SAFETY ZONE: you're running in along %1's laser line (%2 deg off it, code %3). A laser-guided weapon may guide on the designator. Change your attack heading.", _id, round _off, _code]] call bridge_fnc_notice;
+        [format ["%1 is inbound along your laser line (%2 deg off it). Inside the 10 deg safety zone: call ABORT or give a new attack heading.", _cs, round _off]] remoteExecCall ["hint", _u];
+        ["LASER_SAFETY", [["designator", _id], ["offset", round _off], ["range", round _dist], ["code", _code]]] call bridge_log;
+    };
+
     // outbound: laser and IR spots of every player, smoke, at laser_hz
     bridge_laserOn = createHashMap;
     bridge_irOn = createHashMap;
@@ -539,6 +624,7 @@ if (isServer) then {
                         missionNamespace getVariable ["ACE_DEFAULT_LASER_CODE", if (isNil "SCN_S") then { 1688 } else { SCN_S get "laser_code" }]]];
                     [createHashMapFromArray [["t", "laser"], ["id", _id], ["x", _p select 0], ["y", _p select 1], ["h", ((_p select 2) - (getTerrainHeightASL _p)) max 0], ["code", _code]]] call bridge_fnc_send;
                     bridge_laserOn set [_id, true];
+                    if (bridge_cfg getOrDefault ["laser_safety", true]) then { [_u, _p, _code] call bridge_fnc_laserSafety; };
                 } else {
                     if (bridge_laserOn getOrDefault [_id, false]) then {
                         [createHashMapFromArray [["t", "laseroff"], ["id", _id]]] call bridge_fnc_send;
@@ -659,9 +745,14 @@ if (isServer) then {
         if (!isNull bridge_shadowJet) then {
             private _old = bridge_shadowJet;
             bridge_shadowJet = objNull;
-            { deleteVehicle _x } forEach crew _old;
+            // only its own AI crew is deleted: anyone riding is put out first
+            private _own = _old getVariable ["bridge_ownCrew", crew _old];
+            { moveOut _x } forEach ((crew _old) - _own);
+            { deleteVehicle _x } forEach _own;
             deleteVehicle _old;
         };
+        private _ride = call bridge_fnc_rideFor;
+        if (!(bridge_cfg get "shadow") && { !_ride }) exitWith {};
         private _st = bridge_jetState;
         private _grp = createGroup [west, true];
         private _cls = 1 call bridge_fnc_classFor;
@@ -674,7 +765,23 @@ if (isServer) then {
         private _cs = ((bridge_cfg getOrDefault ["airframes", createHashMap]) getOrDefault [bridge_airframe, []]) param [2, bridge_cfg get "callsign"];
         _grp setGroupIdGlobal [_cs];
         { _x disableAI "ALL"; _x allowDamage false; } forEach crew _v;
-        if !(bridge_cfg get "shadow_visible") then { _v hideObjectGlobal true; };   // VERIFY Test 5 / job 17: still hit and locked when hidden?
+        _v setVariable ["bridge_ownCrew", crew _v];
+        if (_ride) then {
+            // a real, visible, boardable helicopter: nobody in Arma flies it, passengers ride the benches
+            _v lockDriver true;
+            { _v lockTurret [_x, true] } forEach (allTurrets [_v, false]);   // crew turrets; bench (FFV) seats stay open. VERIFY on the MELB
+            _v setVariable ["bridge_ride", true, true];
+            _v addEventHandler ["GetOut", {
+                params ["_veh", "_role", "_unit"];
+                // the doors are shut in the air (lockCargo); this catches anything that slips past
+                if (alive _veh && { _veh getVariable ["bridge_rideAir", false] } && { alive _unit }) then {
+                    [_unit, _veh] remoteExecCall ["moveInAny", _unit];        // the unit's own machine does it
+                    ["Wait for the helicopter to land."] remoteExecCall ["hint", _unit];
+                };
+            }];
+        } else {
+            if !(bridge_cfg get "shadow_visible") then { _v hideObjectGlobal true; };   // VERIFY Test 5 / job 17: still hit and locked when hidden?
+        };
         // HitPart fires on the shooter's machine: add it everywhere, also for players who join later
         [_v] remoteExecCall ["bridge_fnc_shadowEH", 0, _v];
         // Blast damage with no HitPart for it (e.g. a proximity-fused missile going off nearby):
@@ -705,21 +812,74 @@ if (isServer) then {
         }];
         bridge_shadowJet = _v;
         publicVariable "bridge_shadowJet";
-        ["SHADOW", [["class", typeOf _v], ["airframe", bridge_airframe], ["callsign", _cs]]] call bridge_log;
+        ["SHADOW", [["class", typeOf _v], ["airframe", bridge_airframe], ["callsign", _cs], ["ride", _ride]]] call bridge_log;
     };
 
-    if (bridge_cfg get "shadow") then {
+    bridge_rideLost = false;
+    bridge_rideDeadAt = -1;
+    bridge_rideRemake = false;
+    if ((bridge_cfg get "shadow") || { bridge_cfg getOrDefault ["ride", true] }) then {
         [] spawn {
             waitUntil { sleep 0.5; count bridge_jetState > 0 };
             call bridge_fnc_shadowMake;
             addMissionEventHandler ["EachFrame", {
-                if (isNull bridge_shadowJet || { count bridge_jetState == 0 }) exitWith {};
+                if (count bridge_jetState == 0) exitWith {};
                 private _st = bridge_jetState;
+                // a ride-along helicopter lost in DCS: a new one once DCS is flying again (fresh updates after the loss)
+                if (!isNull bridge_shadowJet && { !alive bridge_shadowJet }) exitWith {
+                    if (!bridge_rideRemake && { bridge_rideDeadAt >= 0 } && { (_st select 12) > bridge_rideDeadAt + 3 }) then {
+                        bridge_rideRemake = true;
+                        [] spawn { call bridge_fnc_shadowMake; bridge_rideDeadAt = -1; bridge_rideRemake = false; };
+                    };
+                };
+                if (isNull bridge_shadowJet) exitWith {};
+                private _v = bridge_shadowJet;
                 private _p = [_st, [_st] call bridge_fnc_age] call bridge_fnc_predict;
                 ([_st select 4, _st select 5, _st select 6] call bridge_fnc_orient) params ["_dir", "_up"];
-                bridge_shadowJet setPosASL _p;
-                bridge_shadowJet setVectorDirAndUp [_dir, _up];
-                bridge_shadowJet setVelocity (_st select 7);
+                if (_v getVariable ["bridge_ride", false]) exitWith {
+                    private _vel = _st select 7;
+                    private _state = [_st select 3, vectorMagnitude [_vel select 0, _vel select 1, 0], time - (_st select 12),
+                        bridge_cfg get "ride_land_agl", bridge_cfg get "ride_air_agl", bridge_cfg get "ride_hold_s"] call bridge_fnc_rideState;
+                    if (_state == "lost") exitWith {
+                        // DCS went quiet with people aboard: the Arma crew puts it down where it is, never drops it
+                        if (!bridge_rideLost) then {
+                            bridge_rideLost = true;
+                            { _x enableAI "ALL" } forEach (_v getVariable ["bridge_ownCrew", []]);
+                            private _pad = createVehicle ["Land_HelipadEmpty_F", [(getPosATL _v) select 0, (getPosATL _v) select 1, 0], [], 0, "CAN_COLLIDE"];
+                            _v setVariable ["bridge_ridePad", _pad];
+                            _v land "LAND";                                  // VERIFY: lands at the nearest pad
+                            _v setVariable ["bridge_rideAir", false, true];
+                            _v lockCargo false;
+                            ["RIDE_HOLD", [["aboard", count ((crew _v) - (_v getVariable ["bridge_ownCrew", []]))]]] call bridge_log;
+                        };
+                    };
+                    if (bridge_rideLost) then {
+                        // DCS is back: the pilot has it again
+                        bridge_rideLost = false;
+                        { _x disableAI "ALL" } forEach (_v getVariable ["bridge_ownCrew", []]);
+                        deleteVehicle (_v getVariable ["bridge_ridePad", objNull]);
+                        ["RIDE_RESUME", []] call bridge_log;
+                    };
+                    private _air = _state == "air";
+                    if (_air != (_v getVariable ["bridge_rideAir", false])) then {
+                        _v setVariable ["bridge_rideAir", _air, true];
+                        _v lockCargo _air;
+                    };
+                    if (_state == "landed") then {
+                        // on Arma's ground, whatever the small height difference between the two games
+                        private _g = [_p select 0, _p select 1, 0];
+                        _v setPosATL _g;
+                        _v setVectorDirAndUp [_dir, surfaceNormal _g];
+                        _v setVelocity [0, 0, 0];
+                    } else {
+                        _v setPosASL _p;
+                        _v setVectorDirAndUp [_dir, _up];
+                        _v setVelocity _vel;
+                    };
+                };
+                _v setPosASL _p;
+                _v setVectorDirAndUp [_dir, _up];
+                _v setVelocity (_st select 7);
             }];
         };
     };
@@ -1004,7 +1164,10 @@ if (hasInterface) then {
         };
         private _dt = diag_tickTime - bridge_lastFrame;
         bridge_lastFrame = diag_tickTime;
-        if (bridge_cfg getOrDefault ["shadow_visible", false]) exitWith {};   // players see the shadow itself
+        // players see the shadow itself (and ride in it, for a ride-along helicopter)
+        if ((bridge_cfg getOrDefault ["shadow_visible", false]) || { call bridge_fnc_rideFor }) exitWith {
+            if (!isNull bridge_proxy) then { deleteVehicle bridge_proxy; bridge_proxy = objNull; };
+        };
         if (!isNull bridge_proxy && { typeOf bridge_proxy != (0 call bridge_fnc_classFor) }) then { deleteVehicle bridge_proxy; bridge_proxy = objNull; };
         if (isNull bridge_proxy) then {
             bridge_proxy = (0 call bridge_fnc_classFor) createVehicleLocal [_st select 1, _st select 2, 500];

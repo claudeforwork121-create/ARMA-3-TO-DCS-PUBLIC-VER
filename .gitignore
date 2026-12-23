@@ -16,3 +16,6 @@ mod/addons/main/bridge/
 /Practice (no Arma).bat
 /Debrief last session.bat
 voice/cas_log.txt
+
+# GameRealisticMap configs and downloaded OSM (tools/auto_map.py)
+map/*.osm.json

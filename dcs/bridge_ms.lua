@@ -30,6 +30,14 @@ B.cfg = B.cfg or {
   port_out = 49500,         -- DCS -> Arma
   port_in = 49501,          -- Arma -> DCS (direct mode only)
   pilot_unit = nil,         -- unit name; nil = first human player in a blue aircraft
+  -- Server telemetry (23 Dec 2026, copying the rival setup: pilots install nothing). The mission
+  -- script on the DCS server reads the aircraft itself, so the pilot needs no Export.lua.
+  -- Use it ONLY without ArmaBridgeExport.lua on the pilot's PC (two sources = two "seats").
+  -- Not available this way: the Apache's turret and TADS angles, its laser trigger, flare counts.
+  server_telemetry = false, -- true: send the pilot's aircraft ("jet") from here, 20 a second
+  telemetry_rate = 0.05,    -- s between those
+  air_all = true,           -- every other blue player aircraft as "air" (TAK tracks, Arma log)
+  air_rate = 1.0,           -- s between those
   jtac_proxy = "JTAC_PROXY",
   weapon_rate = 0.1,        -- s between wpos updates
   weapon_fast = 0.02,       -- s between position checks in a weapon's last moments
@@ -842,11 +850,76 @@ function B.start()
   timer.scheduleFunction(guarded("mission", B.tickMission), nil, timer.getTime() + 1)
   timer.scheduleFunction(guarded("bldg", B.tickBldg), nil, timer.getTime() + 5)
   timer.scheduleFunction(guarded("link", B.tickLink), nil, timer.getTime() + 2)
+  timer.scheduleFunction(guarded("telemetry", B.tickTelemetry), nil, timer.getTime() + 1)
+  timer.scheduleFunction(guarded("air", B.tickAir), nil, timer.getTime() + 2)
   log("started, transport = " .. B.mode)
   -- on screen, so a missing piece shows at once instead of failing silently
   local how = B.mode == "direct" and string.format("sending to %s:%d, listening on %d", B.cfg.host, B.cfg.port_out, B.cfg.port_in)
     or "hook transport: needs Scripts\\Hooks\\ArmaBridge.lua installed"
   trigger.action.outTextForCoalition(coalition.side.BLUE, "Arma bridge mission script running (" .. how .. "). Waiting for Arma...", 15)
+end
+
+-- ------------------------------------------------------------------ server telemetry
+
+-- heading (true), pitch and bank in radians from a unit's position matrix (x forward, y up, z right;
+-- DCS world x north, y up, z east). Bank is positive with the right wing down. VERIFY that this is
+-- Export.lua's LoGetSelfData sign (Phase 0: fly a right bank with both running and compare the log).
+local function attitude(pos)
+  local f, u, r = pos.x, pos.y, pos.z
+  local hdg = math.atan2(f.z, f.x)
+  if hdg < 0 then hdg = hdg + 2 * math.pi end
+  local pitch = math.asin(math.max(-1, math.min(1, f.y)))
+  local bank = math.atan2(-r.y, u.y)
+  return hdg, pitch, bank
+end
+B.attitude = attitude
+
+local function airInfo(u)
+  local p = u:getPoint()
+  local lat, lon, alt = ll(p)
+  local hdg, pitch, bank = attitude(u:getPosition())
+  local v = u:getVelocity() or { x = 0, y = 0, z = 0 }
+  return p, lat, lon, alt, hdg, pitch, bank, v
+end
+
+-- the pilot's aircraft, as Export.lua would send it
+function B.tickTelemetry(_, t)
+  if not B.cfg.server_telemetry then return t + 1 end
+  local u = pilot()
+  if u and u:isExist() then
+    local p, lat, lon, alt, hdg, pitch, bank, v = airInfo(u)
+    local af = u:getTypeName()
+    local who = (u.getPlayerName and u:getPlayerName()) or u:getName()
+    local now = timer.getTime()
+    if af ~= B.telAf or who ~= B.telWho or now - (B.telHello or -100) > 10 then
+      -- hello as Export.lua sends it, so Arma picks the stand-in and callsign
+      B.telAf, B.telWho, B.telHello = af, who, now
+      B.emit({ t = "hello", ver = "server", pilot = tostring(who or ""), airframe = tostring(af), map = tostring(env and env.mission and env.mission.theatre or ""), dver = "", cal = "none" })
+    end
+    -- gear: draw argument 0 is the nose gear on most DCS aircraft (1 = down). VERIFY per airframe
+    local okg, gear = pcall(function() return u:getDrawArgumentValue(0) end)
+    B.emit({ t = "jet", lat = lat, lon = lon, agl = agl(p), alt = alt, hdg = hdg, pitch = pitch, bank = bank,
+             vel = { v.x, v.z, v.y }, gear = (okg and type(gear) == "number") and gear or 1, flaps = 0, ab = 0 })
+  end
+  return t + B.cfg.telemetry_rate
+end
+
+-- every other blue player aircraft on the server (several jets at once, as the rival setup has)
+function B.tickAir(_, t)
+  if not B.cfg.air_all then return t + 5 end
+  local lead = pilot()
+  local leadName = lead and lead:isExist() and lead:getName() or nil
+  for _, u in ipairs(coalition.getPlayers(coalition.side.BLUE) or {}) do
+    if u and u:isExist() and u:getName() ~= leadName then
+      local c = u:getDesc().category
+      if c == Unit.Category.AIRPLANE or c == Unit.Category.HELICOPTER then
+        local _, lat, lon, alt, hdg, _, _, v = airInfo(u)
+        B.emit({ t = "air", uid = tonumber(u:getID()) or 0, cs = tostring((u.getPlayerName and u:getPlayerName()) or u:getName()),
+                 af = u:getTypeName(), lat = lat, lon = lon, alt = alt, hdg = hdg, vel = { v.x, v.z, v.y } })
+      end
+    end
+  end
+  return t + B.cfg.air_rate
 end
 
 -- Which DCS map is loaded (only the mission environment knows), every 30 s so Arma hears it

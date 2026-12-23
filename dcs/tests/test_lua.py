@@ -1,5 +1,5 @@
 """Run the DCS Lua against a stubbed DCS API (lupa).  python3 -m unittest test_lua -v"""
-import json, os, unittest
+import json, math, os, unittest
 try:
     import lupa.lua51 as lupa   # DCS runs Lua 5.1: test on the same version when lupa ships it
 except ImportError:
@@ -767,6 +767,71 @@ class Hook(unittest.TestCase):
         L.execute("drained = '{\"t\":\"jet\"}'; model_t = 1; hook.onSimulationFrame()")
         self.assertEqual(L.eval("#sent"), 1)               # sending to Arma still works
 
+
+
+class ServerTelemetry(unittest.TestCase):
+    def setup(self, extra=""):
+        L = lua()
+        L.execute("""
+          function pmat(f, u, r) return { x = f, y = u, z = r, p = { x = 1000, y = 3500, z = 2000 } } end
+          function air(name, typ, id, pos)
+            local u = mkunit(name)
+            u.getTypeName = function() return typ end
+            u.getID = function() return id end
+            u.getPlayerName = function() return name end
+            u.getPosition = function() return pos end
+            u.getPoint = function() return { x = 1000, y = 3500, z = 2000 } end
+            u.getVelocity = function() return { x = 100, y = -5, z = 50 } end
+            u.getDrawArgumentValue = function(_, a) return 0 end
+            return u
+          end
+          -- level, nose north; right-wing-down 30 deg
+          lead = air("HAWG 11", "A-10C_2", 1, pmat({x=1,y=0,z=0}, {x=0,y=1,z=0}, {x=0,y=0,z=1}))
+          wing = air("HAWG 12", "A-10C_2", 2, pmat({x=0,y=0,z=1}, {x=0,y=math.cos(math.rad(30)),z=0}, {x=0,y=-math.sin(math.rad(30)),z=math.cos(math.rad(30))}))
+          heli = air("OUTLAW 41", "OH58D", 3, pmat({x=1,y=0,z=0}, {x=0,y=1,z=0}, {x=0,y=0,z=1}))
+          heli.getDesc = function() return { category = 1 } end
+          coalition.getPlayers = function() return { lead, wing, heli } end
+        """ + extra)
+        return L
+
+    def msgs(self, L):
+        out = L.eval("ArmaBridge.drain()")
+        return [json.loads(x) for x in out.split("\n") if x] if out else []
+
+    def test_off_by_default(self):
+        L = self.setup()
+        L.execute("ArmaBridge.drain(); ArmaBridge.tickTelemetry(nil, 1)")
+        self.assertEqual([m["t"] for m in self.msgs(L)], [])
+
+    def test_lead_jet_and_hello(self):
+        L = self.setup("ArmaBridge.cfg.server_telemetry = true")
+        L.execute("ArmaBridge.drain(); ArmaBridge.tickTelemetry(nil, 1); ArmaBridge.tickTelemetry(nil, 1.05)")
+        ms = self.msgs(L)
+        self.assertEqual([m["t"] for m in ms], ["hello", "jet", "jet"], "hello once, then jets")
+        self.assertEqual(ms[0]["pilot"], "HAWG 11")
+        self.assertEqual(ms[0]["airframe"], "A-10C_2")
+        j = ms[1]
+        self.assertAlmostEqual(j["hdg"], 0, places=6)
+        self.assertAlmostEqual(j["bank"], 0, places=6)
+        self.assertEqual(j["vel"], [100, 50, -5], "north, east, up")
+        self.assertAlmostEqual(j["agl"], 3000, places=3)
+        self.assertIn("alt", j)
+        self.assertEqual(j["gear"], 0)
+
+    def test_attitude_signs(self):
+        L = self.setup()
+        # nose east, right wing down 30 deg
+        h, p, b = L.eval("ArmaBridge.attitude(wing.getPosition())")
+        self.assertAlmostEqual(math.degrees(h), 90, places=4)
+        self.assertAlmostEqual(math.degrees(p), 0, places=4)
+        self.assertAlmostEqual(math.degrees(b), 30, places=4)
+
+    def test_other_aircraft_as_air(self):
+        L = self.setup()
+        L.execute("ArmaBridge.drain(); ArmaBridge.tickAir(nil, 1)")
+        ms = self.msgs(L)
+        self.assertEqual([(m["t"], m["cs"], m["uid"]) for m in ms], [("air", "HAWG 12", 2), ("air", "OUTLAW 41", 3)], "everyone but the lead")
+        self.assertEqual(ms[1]["af"], "OH58D")
 
 if __name__ == "__main__":
     unittest.main()

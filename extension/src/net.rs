@@ -1,5 +1,6 @@
 //! Network side of the extension, independent of Arma so it can be tested.
 
+use bridge_core::cot::CotSender;
 use bridge_core::{arma_to_wire, to_sqf, Crew, DcsMsg, SeqTracker, Transform, WeaponMap, Verdict};
 use std::net::{SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -47,6 +48,14 @@ pub struct Bridge {
     /// UNHEARD_AFTER_MS, shorter in tests
     pub unheard_after_ms: Arc<AtomicU64>,
     thread: Option<std::thread::JoinHandle<()>>,
+    /// Optional TAK feed (tak.json): DCS aircraft and the JTAC's marks as Cursor-on-Target.
+    cot: Arc<Mutex<Option<Arc<CotSender>>>>,
+}
+
+/// Helicopters show as rotary-wing on TAK. DCS type names, matched loosely.
+pub fn is_rotary(airframe: &str) -> bool {
+    let a = airframe.to_uppercase();
+    ["AH-64", "AH64", "UH-1", "UH1", "UH-60", "MH-60", "CH-47", "MI-8", "MI-24", "MI-28", "KA-50", "KA50", "SA342", "OH58", "OH-58", "OH-6", "AH-6", "MH-6", "AH6", "MH6"].iter().any(|k| a.contains(k))
 }
 
 /// How long Arma may go without calling "alive" before messages stop being queued for it.
@@ -69,10 +78,12 @@ impl Bridge {
         let warned = Arc::new(Mutex::new(Vec::new()));
         let alive_ms = Arc::new(AtomicU64::new(0));
         let unheard_after_ms = Arc::new(AtomicU64::new(UNHEARD_AFTER_MS));
+        let cot: Arc<Mutex<Option<Arc<CotSender>>>> = Arc::new(Mutex::new(None));
         let t0 = Instant::now();
         let thread;
         {
             let (running, stats, tf, warned, alive_ms, unheard_after) = (running.clone(), stats.clone(), tf.clone(), warned.clone(), alive_ms.clone(), unheard_after_ms.clone());
+            let cot = cot.clone();
             thread = std::thread::spawn(move || {
                 // the largest UDP datagram: a smaller buffer cuts long messages off (an error on Windows)
                 let mut buf = vec![0u8; 65536];
@@ -84,6 +95,8 @@ impl Bridge {
                 let mut mission_seq = SeqTracker::default();
                 let mut crew = Crew::default();
                 let clock = Instant::now();
+                // TAK: callsign and helicopter-or-jet from the latest hello
+                let mut tak_who = (String::from("DCS"), false);
                 while running.load(Ordering::SeqCst) {
                     let (n, from) = match sock.recv_from(&mut buf) {
                         Ok(r) => r,
@@ -123,6 +136,25 @@ impl Bridge {
                         }
                         msg
                     };
+                    if let DcsMsg::Hello { pilot, airframe, .. } = &msg {
+                        tak_who = (if !pilot.is_empty() { pilot.clone() } else if !airframe.is_empty() { airframe.clone() } else { "DCS".into() }, is_rotary(airframe));
+                    }
+                    if let DcsMsg::Jet { lat, lon, hdg, vel, alt, .. } = &msg {
+                        let c = cot.lock().ok().and_then(|g| g.clone());
+                        if let Some(c) = c {
+                            if c.air_due("1") {
+                                c.send(&bridge_core::cot::aircraft(&c.cfg, "1", &tak_who.0, tak_who.1, *lat, *lon, *alt, *hdg, *vel));
+                            }
+                        }
+                    }
+                    if let DcsMsg::Air { uid, cs, af, lat, lon, alt, hdg, vel, .. } = &msg {
+                        if let Some(c) = cot.lock().ok().and_then(|g| g.clone()) {
+                            let id = format!("u{uid}");
+                            if c.air_due(&id) {
+                                c.send(&bridge_core::cot::aircraft(&c.cfg, &id, if cs.is_empty() { af } else { cs }, is_rotary(af), *lat, *lon, Some(*alt), *hdg, *vel));
+                            }
+                        }
+                    }
                     if let DcsMsg::Wimp { wtype, .. } | DcsMsg::Gun { wtype, .. } = &msg {
                         if wm.lookup(wtype).fallback {
                             stats.fallback_weapons.fetch_add(1, Ordering::Relaxed);
@@ -152,14 +184,20 @@ impl Bridge {
                 }
             });
         }
-        Ok(Self { stats, running, out, dcs, tf, seq: AtomicU64::new(0), t0, local_port, warned, alive_ms, unheard_after_ms, thread: Some(thread) })
+        Ok(Self { stats, running, out, dcs, tf, seq: AtomicU64::new(0), t0, local_port, warned, alive_ms, unheard_after_ms, thread: Some(thread), cot })
     }
 
     /// Arma -> DCS: validate, convert, send. Returns "ok" or the error text.
     pub fn send(&self, json: &str) -> String {
         let seq = self.seq.fetch_add(1, Ordering::Relaxed) + 1;
         match arma_to_wire(json, &self.tf, seq, self.t0.elapsed().as_secs_f64()) {
-            Ok(wire) => match self.out.send_to(wire.as_bytes(), self.dcs) {
+            Ok(wire) => {
+                if let Some(c) = self.cot.lock().ok().and_then(|g| g.clone()) {
+                    if let Some(ev) = bridge_core::cot::mark_from_wire(&c.cfg, &wire) {
+                        c.send(&ev);
+                    }
+                }
+                match self.out.send_to(wire.as_bytes(), self.dcs) {
                 Ok(_) => {
                     self.stats.sent.fetch_add(1, Ordering::Relaxed);
                     "ok".into()
@@ -168,12 +206,25 @@ impl Bridge {
                     self.stats.send_errors.fetch_add(1, Ordering::Relaxed);
                     format!("send error: {e}")
                 }
-            },
+            }
+            }
             Err(e) => {
                 self.stats.send_errors.fetch_add(1, Ordering::Relaxed);
                 e
             }
         }
+    }
+
+    /// Turn the TAK feed on (or off with None).
+    pub fn set_cot(&self, c: Option<CotSender>) {
+        if let Ok(mut g) = self.cot.lock() {
+            *g = c.map(Arc::new);
+        }
+    }
+
+    /// TAK feed counters: (sent, errors), or None when it's off.
+    pub fn cot_stats(&self) -> Option<(u64, u64)> {
+        self.cot.lock().ok()?.as_ref().map(|c| (c.sent.load(Ordering::Relaxed), c.errors.load(Ordering::Relaxed)))
     }
 
     /// DCS weapon names that hit the fallback so far (fill these into weapon_map.json).
@@ -320,4 +371,71 @@ mod tests {
         assert_eq!(b.stats.stale.load(Ordering::Relaxed), 1);
         b.stop();
     }
+    #[test]
+    fn tak_feed_gets_the_jet_and_the_marks() {
+        let tak = UdpSocket::bind("127.0.0.1:0").unwrap();
+        tak.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let dcs_rx = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let b = Bridge::start(0, dcs_rx.local_addr().unwrap(), tf(), wm(), |_, _| {}).unwrap();
+        let cfg = bridge_core::cot::TakConfig::parse(&format!(r#"{{"target":"udp:{}"}}"#, tak.local_addr().unwrap())).unwrap();
+        b.set_cot(Some(CotSender::new(cfg).unwrap()));
+        let dcs_tx = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let to = ("127.0.0.1", b.local_port);
+        dcs_tx.send_to(br#"{"t":"hello","seq":1,"ts":0,"pilot":"OUTLAW 41","airframe":"OH58D"}"#, to).unwrap();
+        dcs_tx.send_to(br#"{"t":"jet","seq":2,"ts":1,"lat":41.984185,"lon":44.113938,"agl":30,"alt":650,"hdg":0,"pitch":0,"bank":0,"vel":[0,40,0]}"#, to).unwrap();
+        let mut buf = [0u8; 4096];
+        let n = tak.recv(&mut buf).unwrap();
+        let x = std::str::from_utf8(&buf[..n]).unwrap();
+        assert!(x.contains("OUTLAW 41") && x.contains(r#"type="a-f-A-M-H""#) && x.contains(r#"hae="650.0""#), "{x}");
+        // a second jet update inside a second is held back (rate limit)
+        dcs_tx.send_to(br#"{"t":"jet","seq":3,"ts":1.1,"lat":41.984185,"lon":44.113938,"agl":30,"alt":650,"hdg":0,"pitch":0,"bank":0}"#, to).unwrap();
+        // the JTAC's laser on its way to DCS also goes to TAK
+        assert_eq!(b.send(r#"{"t":"laser","x":4000,"y":4000,"code":1688}"#), "ok");
+        let n = tak.recv(&mut buf).unwrap();
+        let x = std::str::from_utf8(&buf[..n]).unwrap();
+        assert!(x.contains("LASER 1688") && x.contains("b-m-p-s-p-i"), "the next thing on TAK is the laser, not a second jet update: {x}");
+        // the receive thread counts its send just after the datagram leaves: give it a moment
+        let t0 = Instant::now();
+        while b.cot_stats().map(|s| s.0) != Some(2) && t0.elapsed() < Duration::from_secs(2) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(b.cot_stats().map(|s| s.0), Some(2));
+        b.set_cot(None);
+        assert_eq!(b.cot_stats(), None);
+    }
+
+    #[test]
+    fn helicopters_are_rotary() {
+        assert!(is_rotary("AH-64D_BLK_II") && is_rotary("OH58D") && is_rotary("Mi-8MT") && is_rotary("UH-1H"));
+        assert!(!is_rotary("A-10C_2") && !is_rotary("FA-18C_hornet") && !is_rotary(""));
+    }
+
+    #[test]
+    fn tak_shows_every_aircraft_on_the_server() {
+        let tak = UdpSocket::bind("127.0.0.1:0").unwrap();
+        tak.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let dcs_rx = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let (txc, rxc) = mpsc::channel::<(String, String)>();
+        let b = Bridge::start(0, dcs_rx.local_addr().unwrap(), tf(), wm(), move |f, d| {
+            let _ = txc.send((f.to_string(), d));
+        })
+        .unwrap();
+        b.set_cot(Some(CotSender::new(bridge_core::cot::TakConfig::parse(&format!(r#"{{"target":"udp:{}"}}"#, tak.local_addr().unwrap())).unwrap()).unwrap()));
+        let dcs_tx = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let to = ("127.0.0.1", b.local_port);
+        dcs_tx.send_to(br#"{"t":"air","seq":1,"ts":1,"uid":2,"cs":"HAWG 12","af":"A-10C_2","lat":41.98,"lon":44.11,"alt":3000,"hdg":0,"vel":[100,0,0]}"#, to).unwrap();
+        dcs_tx.send_to(br#"{"t":"air","seq":2,"ts":1,"uid":3,"cs":"OUTLAW 41","af":"OH58D","lat":41.97,"lon":44.12,"alt":600,"hdg":0,"vel":[0,0,0]}"#, to).unwrap();
+        let mut buf = [0u8; 4096];
+        let mut seen = vec![];
+        for _ in 0..2 {
+            let n = tak.recv(&mut buf).unwrap();
+            seen.push(String::from_utf8_lossy(&buf[..n]).to_string());
+        }
+        assert!(seen.iter().any(|x| x.contains("HAWG 12") && x.contains("a-f-A-M-F") && x.contains("air-u2")));
+        assert!(seen.iter().any(|x| x.contains("OUTLAW 41") && x.contains("a-f-A-M-H") && x.contains("air-u3")));
+        // and Arma hears them too
+        let (f, _) = rxc.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert_eq!(f, "air");
+    }
+
 }

@@ -28,7 +28,20 @@ One pilot flies a real aircraft in DCS World. Arma 3 players (JTAC, squad, enemi
 | R6 | Arma air defense can damage the DCS jet (approved) | Arma → DCS |
 | R7 | The JTAC sees the DCS jet, friendlies and his marks live on an **in-game** ATAK-style tablet (no phone or external TAK app) | DCS → Arma |
 
-Not goals: matching every building or tree, real TAK apps (ATAK/iTAK/WinTAK) or ARMATAK, which only feed external apps, pilot voice inside DCS (decided 12 Dec 2026: Discord, push-to-talk on its own key), more than one DCS pilot (v1).
+Not goals: matching every building or tree, real TAK apps (ATAK/iTAK/WinTAK) or ARMATAK, which only feed external apps, more than one DCS pilot (v1).
+
+**Added 23 Dec 2026 (design in [radio-srs.md](radio-srs.md)):**
+
+| # | Requirement | Direction |
+|---|---|---|
+| R8 | Radios: Arma players, the DCS pilot and the AI pilot share SRS frequencies directly (replaces the 12 Dec Discord decision) | Both |
+| R9 | Ride-along helicopters: a DCS helicopter is a boardable Arma vehicle; players ride, land and get out | DCS → Arma |
+
+Also added 23 Dec 2026, to match the rival setup:
+- **Server telemetry** (`bridge_ms.lua` `server_telemetry`): the mission script on the DCS server reads the pilot's aircraft itself, so the pilot needs no Export.lua. Every other blue player aircraft goes out as `air`. Arma logs those and TAK shows them; Arma doesn't draw them yet. The Apache's turret, TADS and laser trigger still need Export.lua.
+- **TAK feed** (`tak.json`): Cursor-on-Target for real TAK apps. This reverses the 14 Dec note above: it's optional, on top of cTab, not instead of it.
+- **Laser safety-zone warning** (JP 3-09.3 Fig V-13): a DCS aircraft inbound within 10 km and inside 10° of a ground laser's target-to-designator line gets a DCS notice, and the designator gets a hint.
+- **Matching map tools**: [matching-map.md](matching-map.md).
 
 ---
 
@@ -309,6 +322,8 @@ Stored in `weapon_map.json`, loaded by the DLL.
 | 5. Pilot's picture (R4, R5) | Unit mirroring, statics, camera feed | Pilot completes a full talk-on to a compound and attacks it |
 | 6. AA (R6) | Shadow jet or scripted AA | A Stinger hit in Arma damages the jet in DCS |
 | 7. Play | Full 9-line run with the group | Everyone wants to do it again |
+| 8. Radios (R8) | SRS client steps R0–R7, [radio-srs.md](radio-srs.md) Part A | A night on SRS radios only, DCS pilot included |
+| 9. Ride-along (R9) | Steps H0–H4, [radio-srs.md](radio-srs.md) Part B | Two players inserted, extracted and supported by a DCS helicopter |
 
 Phases 2–4 already give you a real DCS pilot working your 9-lines.
 
@@ -355,3 +370,5 @@ dcs-arma-bridge/
 | Mod changes ammo class names | Wrong or no explosions | `weapon_map.json` + unknown-type fallback + log |
 | Line-of-sight differs between games | Pilot sees a target that's hidden in Arma or the reverse | Camera feed; calibration height report; choose open target areas |
 | UDP across the internet (not LAN) | Packet loss, NAT | v1 targets LAN or VPN (Tailscale/ZeroTier); seq numbers already handle loss |
+| Passengers in a server-moved helicopter see jitter (R9) | Ride-along feels bad | Phase 0 Test 15; fall back to handing the helicopter's locality to a passenger ([radio-srs.md](radio-srs.md) B3) |
+| SRS EAM is off or its protocol changes (R8) | Arma players can't reach the pilot | We host our own SRS server; pin the SRS version; stock SRS client in EAM as fallback (step R0) |
