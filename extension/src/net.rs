@@ -394,6 +394,11 @@ mod tests {
         let n = tak.recv(&mut buf).unwrap();
         let x = std::str::from_utf8(&buf[..n]).unwrap();
         assert!(x.contains("LASER 1688") && x.contains("b-m-p-s-p-i"), "the next thing on TAK is the laser, not a second jet update: {x}");
+        // the receive thread counts its send just after the datagram leaves: give it a moment
+        let t0 = Instant::now();
+        while b.cot_stats().map(|s| s.0) != Some(2) && t0.elapsed() < Duration::from_secs(2) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         assert_eq!(b.cot_stats().map(|s| s.0), Some(2));
         b.set_cot(None);
         assert_eq!(b.cot_stats(), None);
