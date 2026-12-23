@@ -19,6 +19,12 @@ Last updated 2026-12-19. **Nothing has run inside Arma 3 or DCS yet.** Everythin
 | One-click installer and Steam presets | Written | `install/`, `docs/Arma Preset - *.html` |
 | Terrain | PMC Georgia Tskhinvali downloaded (all packs complete, checked 2026-12-19); not yet unpacked or calibrated, waits for the PC | [setup/georgia-terrain.md](setup/georgia-terrain.md) |
 | Phase 0 tests | Written, waiting on the PC (and a DCS pilot for Tests 1, 2, 3, 8) | `phase0/` |
+| Apache gun turret (DCS angles to Arma barrel line) | Rust, Lua and SQF-VM tested; turret model values not yet found | `dcs/Scripts/ArmaBridgeExport.lua`, `arma/bridge/` |
+| DCS weapons drawn and heard in flight; Arma hits placed on the DCS airframe; missile warning; flares; Apache laser spot in Arma | Rust, Lua and SQF-VM tested (helpers); in-game parts listed below | `arma/bridge/bridge_vis.sqf`, `bridge_init.sqf`, `dcs/` |
+| Two crew, map check, stand-in smoothing, building exchange | Rust, Lua and SQF-VM tested | `core/src/crew.rs`, `bridge_init.sqf`, `bridge_ms.lua` |
+| Both aircraft in every test (`docs/test-matrix.md`); every failure point catalogued (`docs/failure-points.md`); log bundle (`tools/bridge_bundle.ps1`); SQF-VM build pinned for CI (`dev/build_sqfvm.sh`) | Offline suites pass; SQF parse check over every bridge, first-night and Phase 0 script | `docs/`, `tools/`, `dev/` |
+| Edge cases: stale calibration, pause / restart / airframe change, big fights, link loss, setup checks (`tools/bridge_doctor.ps1`) | Rust, Lua, SQF parse; doctor run against a fake DCS folder | `core/`, `dcs/`, `arma/bridge/`, `tools/` |
+| Arma ground units mirrored on the DCS pod, steered smoothly | Rust, Lua (and a simulated DCS run: within 1 m) and SQF-VM tested | `bridge_init.sqf`, `bridge_vis.sqf`, `bridge_ms.lua` |
 
 ## Open questions settled from source (2026-12-19)
 
@@ -53,3 +59,15 @@ These were marked VERIFY. Each was checked against the mod's own source or the A
 | Which drone models the modset has (RKSL MQ-9 for the top tier) | Self-test |
 | Do the RHS templates load cleanly in Antistasi with CUP loaded? | First campaign session |
 | Does PMC Georgia's terrain match DCS's river, highway, rail and town edge? | Fly the box in DCS, then calibrate ([calibration.md](calibration.md)) |
+| Which AH-64D model values are the gun turret, and the bank direction | Turret calibration log (header of `ArmaBridgeExport.lua`) |
+| Do Apache 30 mm rounds land in Arma where the gunner aimed in DCS? | Fire at a target visible in both games; compare `GUN_PATH` |
+| Is a hidden shadow helicopter still hit by bullets and attacked by AI AA? RHS Apache class name; sound files found; missile drawn in flight | First-night job 17 |
+| Size of DCS explosions for Arma hits (`hit_bullet_k`, `hit_exp_k`); do Arma flares fool Arma's AA missiles? | Fly over Arma AA with the bridge running |
+| AH-64D gun turret, TADS and laser-trigger model values; whether the A-10C pod can be read at all | Phase 0 Test 14 (calibration log, both aircraft) |
+| Does Arma already delay `playSound3D` by distance? (If so, set `snd_delay false`) | Listen to a launch from 1 km |
+| Stand-in helicopter smooth in a low hover | First-night job 18 |
+| What every DCS weapon becomes in this mod set | First-night job 19 |
+| DCS static building type names (`static_types`), and how many DCS buildings Arma lacks in the fight area | Mission Editor; `BLDG_DCS_ONLY` lines on a flight |
+| Two crew: does each seat's copy of Export.lua see the turret, TADS and laser trigger values? | Calibration log from both seats |
+| Do mirrored units move smoothly in real DCS, and are the `UNIT_TYPES` names right? | Phase 0 Test 13 |
+| What each Arma unit kind becomes in DCS | First-night job 20 |

@@ -3,8 +3,10 @@
 //! SQF (server):
 //!   "bridge" callExtension ["init", [<mission dir>, 49500, "127.0.0.1", 49501]]
 //!        loads <mission dir>/bridge/transform.json and weapon_map.json, starts the UDP thread
+//!        (called again for a new mission: the old link is stopped and started fresh)
 //!   "bridge" callExtension ["send", [<json>]]   Arma -> DCS (x,y in Arma metres)
-//!   "bridge" callExtension ["stats", []]        "[received,bad,stale,forwarded,sent,send_errors,fallback_weapons]"
+//!   "bridge" callExtension ["stats", []]        "[received,bad,stale,forwarded,sent,send_errors,fallback_weapons,held,unheard]"
+//!   "bridge" callExtension ["alive", []]        about once a second; 5 s without it and messages stop queueing for Arma
 //!   "bridge" callExtension ["unmapped", []]     DCS weapon names that used the fallback
 //!   "bridge" callExtension ["stop", []]
 //!
@@ -17,7 +19,7 @@
 //! cas_cmd | isr_task, data = SQF array of [key, value] pairs (nested keys joined with '.').
 //!
 //! DCS messages arrive as ExtensionCallback events: name "bridge", function = message
-//! type (jet, wshot, wpos, wimp, gun, hello, jetdead), data = SQF array (see
+//! type (jet, wshot, wpos, wimp, gun, hello, jetdead, cm, mission, bldg), data = SQF array (see
 //! bridge_core::messages::to_sqf).
 
 pub mod cas;
@@ -51,6 +53,7 @@ fn init() -> Extension {
         .command("init", start)
         .command("send", send)
         .command("stats", stats)
+        .command("alive", alive)
         .command("unmapped", unmapped)
         .command("stop", stop)
         .command("cas_start", cas_start)
@@ -112,6 +115,25 @@ fn send(json: String) -> String {
 fn send_inner(json: String) -> String {
     match BRIDGE.lock() {
         Ok(g) => g.as_ref().map(|b| b.send(&json)).unwrap_or_else(|| "error: not running".into()),
+        Err(_) => "error: lock poisoned".into(),
+    }
+}
+
+/// Arma's scripts call this about once a second; after 5 s without it the DLL stops queueing
+/// messages for Arma (loading screen, menu, long stall) and counts them in stats as "unheard".
+fn alive() -> String {
+    guarded("alive", alive_inner)
+}
+
+fn alive_inner() -> String {
+    match BRIDGE.lock() {
+        Ok(g) => match g.as_ref() {
+            Some(b) => {
+                b.alive();
+                "ok".into()
+            }
+            None => "error: not running".into(),
+        },
         Err(_) => "error: lock poisoned".into(),
     }
 }

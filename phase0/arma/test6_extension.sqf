@@ -21,7 +21,9 @@ if (!isNil "BT6_eh") then {
     if (!isNull BT6_veh) then { deleteVehicle BT6_veh };
 };
 BT6_stop = false;
-if (isNil "BT6_class") then { BT6_class = "B_Plane_CAS_01_dynamicLoadout_F" };
+// Run once per aircraft: BT6_heli = true shows the Apache stand-in (start fake_dcs.py with --heli too).
+if (isNil "BT6_heli") then { BT6_heli = false };
+BT6_class = if (!isNil "BT6_userClass") then { BT6_userClass } else { if (BT6_heli) then { (["RHS_AH64D", "B_Heli_Attack_01_dynamicLoadout_F"] select { isClass (configFile >> "CfgVehicles" >> _x) }) param [0, "B_Heli_Attack_01_dynamicLoadout_F"] } else { "B_Plane_CAS_01_dynamicLoadout_F" } };
 
 private _ver = "bridge" callExtension ["version", []];
 systemChat format ["bridge version: %1", _ver];

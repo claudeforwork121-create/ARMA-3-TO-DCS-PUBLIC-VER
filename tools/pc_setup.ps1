@@ -7,7 +7,7 @@
       1. Checks Python, finds Arma 3 and your Arma missions folder.
       2. Installs bridge_x64.dll into <Arma 3>\@bridge\ from the zip GitHub Actions built
          (or builds it with cargo if Rust is installed and no zip is given).
-      3. Copies bridge_init.sqf, transform.json and weapon_map.json into a test mission's
+      3. Copies bridge_init.sqf, bridge_strike.sqf, bridge_vis.sqf, transform.json and weapon_map.json into a test mission's
          bridge\ folder and adds the execVM line to its init.sqf.
       4. Runs the Python tests.
       5. Optionally runs the no-DCS replay test (README step 3) and then pulls the [BRG]
@@ -165,11 +165,11 @@ if ($Phase0) {
 } else {
     $bdir = Join-Path $Mission 'bridge'
     New-Item -ItemType Directory -Force $bdir | Out-Null
-    foreach ($f in @('arma\bridge\bridge_init.sqf', 'config\transform.json', 'config\weapon_map.json')) {
+    foreach ($f in @('arma\bridge\bridge_init.sqf', 'arma\bridge\bridge_strike.sqf', 'arma\bridge\bridge_vis.sqf', 'config\transform.json', 'config\weapon_map.json')) {
         $d = Join-Path $bdir (Split-Path -Leaf $f)
         Backup $d; Copy-Item (Join-Path $Repo $f) $d -Force
     }
-    Ok "bridge\ has bridge_init.sqf, transform.json, weapon_map.json"
+    Ok "bridge\ has bridge_init.sqf, bridge_strike.sqf, bridge_vis.sqf, transform.json, weapon_map.json"
     $init = Join-Path $Mission 'init.sqf'
     $line = '[] execVM "bridge\bridge_init.sqf";'
     if ((Test-Path $init) -and (Select-String -Path $init -SimpleMatch $line -Quiet)) {

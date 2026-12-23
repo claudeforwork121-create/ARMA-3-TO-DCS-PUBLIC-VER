@@ -13,7 +13,7 @@
         3. Watch the jet circle overhead (2 km radius, 500 m AGL, 150 m/s).
            The hint shows average and max position error.
         4. Run again with  BT4_sim = true;  and compare.
-        Optional: BT4_class = "<your A-10C mod class>"; before execVM.
+        Optional: BT4_userClass = "<your mod class>"; before execVM. BT4_heli = true for the Apache.
         Stop:  BT4_stop = true;
 
     Report: avg/max error for sim false and true, whether it looks smooth,
@@ -29,9 +29,16 @@ if (!isNil "BT4_eh") then {
 
 BT4_stop = false;
 if (isNil "BT4_sim")   then { BT4_sim = false };
-if (isNil "BT4_class") then { BT4_class = "B_Plane_CAS_01_dynamicLoadout_F" };
 
-BT4_R = 2000; BT4_V = 150; BT4_AGL = 500;
+// Run once per aircraft: BT4_heli = true flies the Apache stand-in low and slow (RHS AH-64D if
+// loaded, else the vanilla AH-99); false (default) the A-10 stand-in. Chosen fresh every run.
+// To try another class or circle: BT4_userClass / BT4_userR / BT4_userV / BT4_userAGL.
+if (isNil "BT4_heli") then { BT4_heli = false };
+BT4_class = if (!isNil "BT4_userClass") then { BT4_userClass } else { if (BT4_heli) then { (["RHS_AH64D", "B_Heli_Attack_01_dynamicLoadout_F"] select { isClass (configFile >> "CfgVehicles" >> _x) }) param [0, "B_Heli_Attack_01_dynamicLoadout_F"] } else { "B_Plane_CAS_01_dynamicLoadout_F" } };
+BT4_R   = missionNamespace getVariable ["BT4_userR",   [2000, 600] select BT4_heli];
+BT4_V   = missionNamespace getVariable ["BT4_userV",   [150, 35] select BT4_heli];
+BT4_AGL = missionNamespace getVariable ["BT4_userAGL", [500, 40] select BT4_heli];
+systemChat format ["Test 4: %1, circle %2 m at %3 m/s, %4 m up", BT4_class, BT4_R, BT4_V, BT4_AGL];
 BT4_center = getPosASL player;
 BT4_baseZ  = (BT4_center select 2) + BT4_AGL;
 BT4_bank   = atan ((BT4_V * BT4_V) / (BT4_R * 9.81));   // coordinated right turn

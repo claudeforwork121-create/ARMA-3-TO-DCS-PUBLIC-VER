@@ -7,6 +7,9 @@ transform), with optional jitter and packet loss so you can see how the Arma sid
 Usage (on the PC running Arma, Python 3.8+, no extra packages):
     python fake_dcs.py --cx 3500 --cy 3500
     python fake_dcs.py --cx 3500 --cy 3500 --jitter-ms 40 --drop 0.05
+    python fake_dcs.py --cx 3500 --cy 3500 --heli      (Apache: 600 m circle, 35 m/s, 40 m up)
+
+Run it once per aircraft (with and without --heli), with BT6_heli set to match in Arma.
 
 Get --cx/--cy by standing where you want the circle centre and running
     copyToClipboard str getPosASL player
@@ -32,7 +35,15 @@ def main() -> None:
     ap.add_argument("--rate", type=float, default=30.0, help="packets per second")
     ap.add_argument("--jitter-ms", type=float, default=0.0, help="random extra delay per packet")
     ap.add_argument("--drop", type=float, default=0.0, help="fraction of packets to drop, 0-1")
+    ap.add_argument("--heli", action="store_true", help="fly like the Apache: low, slow, tight circle (radius/speed/agl not given)")
     args = ap.parse_args()
+    if args.heli:
+        defaults = {"radius": 2000.0, "speed": 150.0, "agl": 500.0}
+        for k, v in (("radius", 600.0), ("speed", 35.0), ("agl", 40.0)):
+            if getattr(args, k) == defaults[k]:
+                setattr(args, k, v)
+    print(f"fake DCS: {'AH-64D' if args.heli else 'A-10C'} profile, circle {args.radius:.0f} m at {args.speed:.0f} m/s, {args.agl:.0f} m up, "
+          f"{args.rate:.0f}/s, jitter {args.jitter_ms:.0f} ms, drop {args.drop:.0%}")
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     omega = args.speed / args.radius                       # rad/s

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build SQF-VM (github.com/SQFvm/runtime) to run Arma scripts offline (dev/stack/test_stack.py).
+# Build SQF-VM (github.com/SQFvm/runtime) for the offline Arma script tests in arma/bridge/tests.
 #   dev/build_sqfvm.sh [dir]        -> prints the path of the sqfvm binary on its last line
 # Pinned to one commit so the tests don't change under us. Two fixes for newer GCC: a missing
 # include (to_data<bool> is declared in d_boolean.h) and the -Wchanges-meaning error in the

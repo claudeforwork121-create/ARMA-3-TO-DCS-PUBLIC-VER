@@ -4,7 +4,8 @@
 //!
 //! FUZZ_ROUNDS=1000000 cargo test --release --test fuzz   for a long run; the default is quick.
 
-use bridge_core::{arma_to_wire, to_sqf, DcsMsg, SeqTracker, Transform, WeaponMap};
+use bridge_core::{arma_to_wire, to_sqf, Crew, DcsMsg, SeqTracker, Transform, WeaponMap};
+use std::net::SocketAddr;
 
 struct Rng(u64);
 impl Rng {
@@ -180,17 +181,23 @@ fn arma_messages_never_panic_and_always_give_good_json() {
 }
 
 #[test]
-#[allow(unused_assignments, unused_variables)]
 fn trackers_never_panic_on_any_order_or_count() {
     let mut rng = Rng(0x1234_5678_9ABC_DEF1);
     let mut s = SeqTracker::default();
-    let mut t = 0.0_f64;
+    let mut crew = Crew::default();
+    let a: SocketAddr = "10.0.0.2:50000".parse().unwrap();
+    let b: SocketAddr = "10.0.0.3:50001".parse().unwrap();
+    let mut t = 0.0;
     for _ in 0..rounds() {
         let seq = match rng.below(4) { 0 => 0, 1 => u64::MAX - rng.below(3) as u64, _ => rng.next() % 5000 };
         let ts = match rng.below(5) { 0 => f64::NAN, 1 => -1e9, 2 => 1e300, _ => (rng.next() % 100_000) as f64 / 10.0 };
         s.accept_ts(seq, ts);
         s.accept(seq);
         t += 0.01;
+        let j = format!(r#"{{"t":"jet","seq":{},"ts":{},"lat":41.98,"lon":44.11,"agl":30,"hdg":0,"pitch":0,"bank":0}}"#, seq % 100_000, (rng.next() % 1000) as f64);
+        if let Ok(m) = DcsMsg::parse(j.as_bytes()) {
+            let _ = crew.admit(if rng.below(2) == 0 { a } else { b }, t, m);
+        }
     }
 }
 

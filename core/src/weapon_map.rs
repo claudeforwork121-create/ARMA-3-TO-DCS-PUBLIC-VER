@@ -138,5 +138,18 @@ mod tests {
         let p = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/weapon_map.json");
         let m = WeaponMap::load(p).expect("config/weapon_map.json must parse");
         assert_eq!(m.lookup("GBU_12").arma, "Bo_GBU12_LGB");
+        // DCS type names (dcs-lua-datamine, 18 Dec 2026): none may fall through to the 500 lb fallback
+        for (name, mode) in [
+            ("AGM_114K", "impact"), ("AGM_114L", "impact"),
+            ("AGR_20A", "impact"), ("AGR_20_M282", "impact"),
+            ("HYDRA_70_M151", "impact"), ("HYDRA_70_M151_M433", "impact"), ("HYDRA_70_M229", "impact"),
+            ("HYDRA_70_M156", "smoke"), ("HYDRA_70_M259", "smoke"),
+            ("HYDRA_70_M257", "illum"), ("HYDRA_70_M274", "none"),
+            ("M230_HEDP M789", "gun"), ("M230", "gun"),
+        ] {
+            let w = m.lookup(name);
+            assert!(!w.fallback, "{name} fell back");
+            assert_eq!(w.mode, mode, "{name}");
+        }
     }
 }

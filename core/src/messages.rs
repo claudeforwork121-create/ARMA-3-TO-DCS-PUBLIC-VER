@@ -21,7 +21,10 @@ fn zero3() -> [f64; 3] {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "t", rename_all = "lowercase")]
 pub enum DcsMsg {
-    Hello { seq: u64, ts: f64, #[serde(default)] ver: String, #[serde(default)] map: String, #[serde(default)] pilot: String, #[serde(default)] airframe: String },
+    /// `dver`: DCS version; `cal`: turret/sight calibration state from Export.lua
+    /// ("ok", "unchecked", "stale" = calibrated on another DCS version, "suspect" = readings out of range, "none")
+    Hello { seq: u64, ts: f64, #[serde(default)] ver: String, #[serde(default)] map: String, #[serde(default)] pilot: String, #[serde(default)] airframe: String,
+            #[serde(default)] dver: String, #[serde(default)] cal: String },
     Jet {
         seq: u64,
         ts: f64,
@@ -41,12 +44,35 @@ pub enum DcsMsg {
         flaps: f64,
         #[serde(default)]
         ab: u8,
+        /// Turret gun angles in degrees, relative to the airframe (right and up positive).
+        /// Sent by ArmaBridgeExport.lua only for an airframe with a calibrated turret (AH-64D).
+        #[serde(default)]
+        gaz: Option<f64>,
+        #[serde(default)]
+        gel: Option<f64>,
+        /// Sight (AH-64D TADS) line of sight in degrees from the nose, and whether its laser is firing.
+        #[serde(default)]
+        taz: Option<f64>,
+        #[serde(default)]
+        tel: Option<f64>,
+        #[serde(default)]
+        las: bool,
     },
     Wshot { seq: u64, ts: f64, id: u64, #[serde(rename = "type")] wtype: String, #[serde(default)] cat: String, lat: f64, lon: f64, #[serde(default)] agl: f64 },
     Wpos { seq: u64, ts: f64, id: u64, lat: f64, lon: f64, agl: f64, #[serde(default = "zero3")] vel: [f64; 3] },
-    Wimp { seq: u64, ts: f64, id: u64, #[serde(rename = "type")] wtype: String, lat: f64, lon: f64 },
+    /// `agl` and `vel` give the last height and direction, so Arma can hit a wall or window.
+    /// Zero `vel` (an older mission script) means "straight down".
+    Wimp { seq: u64, ts: f64, id: u64, #[serde(rename = "type")] wtype: String, lat: f64, lon: f64, #[serde(default)] agl: f64, #[serde(default = "zero3")] vel: [f64; 3] },
     Gun { seq: u64, ts: f64, on: bool, #[serde(rename = "type", default)] wtype: String },
     Jetdead { seq: u64, ts: f64, #[serde(default)] cause: String },
+    /// Countermeasures released since the last one (from Export.lua's LoGetSnares counts).
+    Cm { seq: u64, ts: f64, #[serde(default)] flare: u32, #[serde(default)] chaff: u32 },
+    /// From the mission script: the loaded DCS map (env.mission.theatre).
+    /// `up`: mission time (goes back to ~0 when the mission restarts); `lag`: worst scheduler
+    /// lateness in the last few seconds, about DCS's frame time when it is busy
+    Mission { seq: u64, ts: f64, #[serde(default)] map: String, #[serde(default)] up: f64, #[serde(default)] lag: f64 },
+    /// From the mission script: DCS's own buildings near the aircraft, [lat, lon, height m] each.
+    Bldg { seq: u64, ts: f64, #[serde(default)] pts: Vec<[f64; 3]> },
 }
 
 impl DcsMsg {
@@ -58,7 +84,10 @@ impl DcsMsg {
             | DcsMsg::Wpos { seq, .. }
             | DcsMsg::Wimp { seq, .. }
             | DcsMsg::Gun { seq, .. }
-            | DcsMsg::Jetdead { seq, .. } => *seq,
+            | DcsMsg::Jetdead { seq, .. }
+            | DcsMsg::Cm { seq, .. }
+            | DcsMsg::Mission { seq, .. }
+            | DcsMsg::Bldg { seq, .. } => *seq,
         }
     }
     pub fn ts(&self) -> f64 {
@@ -69,7 +98,10 @@ impl DcsMsg {
             | DcsMsg::Wpos { ts, .. }
             | DcsMsg::Wimp { ts, .. }
             | DcsMsg::Gun { ts, .. }
-            | DcsMsg::Jetdead { ts, .. } => *ts,
+            | DcsMsg::Jetdead { ts, .. }
+            | DcsMsg::Cm { ts, .. }
+            | DcsMsg::Mission { ts, .. }
+            | DcsMsg::Bldg { ts, .. } => *ts,
         }
     }
     pub fn parse(bytes: &[u8]) -> Result<Self, String> {
@@ -83,7 +115,7 @@ impl DcsMsg {
     /// own [`SeqTracker`].
     pub fn stream(&self) -> usize {
         match self {
-            DcsMsg::Hello { .. } | DcsMsg::Jet { .. } => 0,
+            DcsMsg::Hello { .. } | DcsMsg::Jet { .. } | DcsMsg::Cm { .. } => 0,
             _ => 1,
         }
     }
@@ -105,9 +137,19 @@ impl DcsMsg {
             }
         };
         match self {
-            DcsMsg::Jet { ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, .. } => {
+            DcsMsg::Jet { ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, gaz, gel, taz, tel, .. } => {
                 ll(*lat, *lon)?;
-                fin(&[*ts, *agl, *hdg, *pitch, *bank, vel[0], vel[1], vel[2], *gear, *flaps])
+                fin(&[*ts, *agl, *hdg, *pitch, *bank, vel[0], vel[1], vel[2], *gear, *flaps])?;
+                // half a pair is a sender bug; angles past straight back or straight up are garbage
+                let pair = |a: &Option<f64>, e: &Option<f64>, what: &str| -> Result<(), String> {
+                    match (a, e) {
+                        (None, None) => Ok(()),
+                        (Some(a), Some(e)) if a.is_finite() && e.is_finite() && a.abs() <= 180.0 && e.abs() <= 90.0 => Ok(()),
+                        _ => Err(format!("{what} angles need both, within +/-180 and +/-90")),
+                    }
+                };
+                pair(gaz, gel, "turret (gaz, gel)")?;
+                pair(taz, tel, "sight (taz, tel)")
             }
             DcsMsg::Wshot { ts, lat, lon, agl, .. } => {
                 ll(*lat, *lon)?;
@@ -117,11 +159,20 @@ impl DcsMsg {
                 ll(*lat, *lon)?;
                 fin(&[*ts, *agl, vel[0], vel[1], vel[2]])
             }
-            DcsMsg::Wimp { ts, lat, lon, .. } => {
+            DcsMsg::Wimp { ts, lat, lon, agl, vel, .. } => {
                 ll(*lat, *lon)?;
-                fin(&[*ts])
+                fin(&[*ts, *agl, vel[0], vel[1], vel[2]])
             }
-            DcsMsg::Hello { ts, .. } | DcsMsg::Gun { ts, .. } | DcsMsg::Jetdead { ts, .. } => fin(&[*ts]),
+            DcsMsg::Hello { ts, .. } | DcsMsg::Gun { ts, .. } | DcsMsg::Jetdead { ts, .. } | DcsMsg::Cm { ts, .. } => fin(&[*ts]),
+            DcsMsg::Mission { ts, up, lag, .. } => fin(&[*ts, *up, *lag]),
+            DcsMsg::Bldg { ts, pts, .. } => {
+                fin(&[*ts])?;
+                for p in pts {
+                    ll(p[0], p[1])?;
+                    fin(&[p[2]])?;
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -178,42 +229,76 @@ fn rot_vel(tf: &Transform, lat: f64, lon: f64, v: [f64; 3]) -> [f64; 3] {
 /// `ts` so SQF can compute age against its own estimate of the DCS clock.
 pub fn to_sqf(msg: &DcsMsg, tf: &Transform, wm: &WeaponMap) -> (&'static str, String) {
     match msg {
-        DcsMsg::Hello { ver, pilot, airframe, map, .. } => ("hello", format!("[{},{},{},{}]", q(ver), q(pilot), q(airframe), q(map))),
-        DcsMsg::Jet { seq, ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, ab } => {
+        DcsMsg::Hello { ver, pilot, airframe, map, dver, cal, .. } => ("hello", format!("[{},{},{},{},{},{}]", q(ver), q(pilot), q(airframe), q(map), q(dver), q(cal))),
+        DcsMsg::Jet { seq, ts, lat, lon, agl, hdg, pitch, bank, vel, gear, flaps, ab, gaz, gel, taz, tel, las } => {
             let (x, y) = tf.dcs_to_arma(*lat, *lon);
             let h = tf.heading_dcs_to_arma(*lat, *lon, hdg.to_degrees());
             let v = rot_vel(tf, *lat, *lon, *vel);
+            // Turret and sight angles are relative to the airframe, so they need no map rotation.
+            // They go after everything else so the existing indexes don't move: index 12 is the
+            // turret [az, el] or [], index 13 the sight [az, el, laser on] or []. With neither,
+            // nothing is added (the array is as before).
+            let tur = match (gaz, gel) {
+                (Some(a), Some(e)) => format!("[{a:.2},{e:.2}]"),
+                _ => "[]".into(),
+            };
+            let sight = match (taz, tel) {
+                (Some(a), Some(e)) => format!(",[{a:.2},{e:.2},{las}]"),
+                _ => String::new(),
+            };
+            let tur = if tur == "[]" && sight.is_empty() { String::new() } else { format!(",{tur}{sight}") };
             (
                 "jet",
                 format!(
-                    "[{},{:.2},{:.2},{:.2},{:.3},{:.3},{:.3},[{:.2},{:.2},{:.2}],{:.3},{:.2},{:.2},{}]",
-                    seq, x, y, agl, h, pitch.to_degrees(), bank.to_degrees(), v[0], v[1], v[2], ts, gear, flaps, ab
+                    "[{},{:.2},{:.2},{:.2},{:.3},{:.3},{:.3},[{:.2},{:.2},{:.2}],{:.3},{:.2},{:.2},{}{}]",
+                    seq, x, y, agl, h, pitch.to_degrees(), bank.to_degrees(), v[0], v[1], v[2], ts, gear, flaps, ab, tur
                 ),
             )
         }
         DcsMsg::Wshot { id, wtype, cat, lat, lon, agl, .. } => {
             let (x, y) = tf.dcs_to_arma(*lat, *lon);
-            ("wshot", format!("[{},{},{},{:.2},{:.2},{:.2}]", id, q(wtype), q(cat), x, y, agl))
+            // the mapped Arma ammo and mode come along so Arma can draw the weapon in flight
+            let m = wm.lookup(wtype);
+            ("wshot", format!("[{},{},{},{:.2},{:.2},{:.2},{},{},{}]", id, q(wtype), q(cat), x, y, agl, q(&m.arma), q(&m.mode), m.fallback))
         }
         DcsMsg::Wpos { id, lat, lon, agl, vel, .. } => {
             let (x, y) = tf.dcs_to_arma(*lat, *lon);
             let v = rot_vel(tf, *lat, *lon, *vel);
             ("wpos", format!("[{},{:.2},{:.2},{:.2},[{:.2},{:.2},{:.2}]]", id, x, y, agl, v[0], v[1], v[2]))
         }
-        DcsMsg::Wimp { id, wtype, lat, lon, .. } => {
+        DcsMsg::Wimp { id, wtype, lat, lon, agl, vel, .. } => {
             let (x, y) = tf.dcs_to_arma(*lat, *lon);
+            let v = rot_vel(tf, *lat, *lon, *vel);
             let m = wm.lookup(wtype);
-            ("wimp", format!("[{},{},{},{:.2},{:.2},{},{},{}]", id, q(wtype), q(&m.arma), x, y, m.red_m, q(&m.mode), m.fallback))
+            (
+                "wimp",
+                format!(
+                    "[{},{},{},{:.2},{:.2},{},{},{},{:.2},[{:.2},{:.2},{:.2}]]",
+                    id, q(wtype), q(&m.arma), x, y, m.red_m, q(&m.mode), m.fallback, agl, v[0], v[1], v[2]
+                ),
+            )
         }
         DcsMsg::Gun { on, wtype, .. } => {
             let m = wm.lookup(if wtype.is_empty() { "GAU8" } else { wtype });
             ("gun", format!("[{},{},{},{}]", on, q(wtype), q(&m.arma), m.fallback))
         }
         DcsMsg::Jetdead { cause, .. } => ("jetdead", format!("[{}]", q(cause))),
+        DcsMsg::Cm { flare, chaff, .. } => ("cm", format!("[{flare},{chaff}]")),
+        DcsMsg::Mission { map, up, lag, .. } => ("mission", format!("[{},{:.1},{:.3}]", q(map), up, lag)),
+        DcsMsg::Bldg { pts, .. } => {
+            let items: Vec<String> = pts
+                .iter()
+                .map(|p| {
+                    let (x, y) = tf.dcs_to_arma(p[0], p[1]);
+                    format!("[{x:.1},{y:.1},{:.0}]", p[2])
+                })
+                .collect();
+            ("bldg", format!("[{}]", items.join(",")))
+        }
     }
 }
 
-const ARMA_TYPES: &[&str] = &["laser", "laseroff", "ir", "iroff", "strobe", "strobeoff", "smoke", "unit", "unitgone", "static", "hit", "notice"];
+const ARMA_TYPES: &[&str] = &["laser", "laseroff", "ir", "iroff", "strobe", "strobeoff", "smoke", "unit", "unitgone", "static", "hit", "notice", "mwarn", "hb"];
 const NEEDS_XY: &[&str] = &["laser", "ir", "strobe", "smoke", "unit", "static"];
 
 /// Validate an Arma -> DCS message from SQF, convert x,y to lat/lon, stamp seq/ts.
@@ -236,6 +321,19 @@ pub fn arma_to_wire(json: &str, tf: &Transform, seq: u64, ts: f64) -> Result<Str
         }
         o.insert("lat".into(), Value::from((lat * 1e7).round() / 1e7));
         o.insert("lon".into(), Value::from((lon * 1e7).round() / 1e7));
+    }
+    // a mirrored unit's lead point (where it will be shortly), converted like its position, so DCS
+    // can walk or drive it there at the right speed and heading
+    if t == "unit" {
+        if let (Some(lx), Some(ly)) = (o.get("lx").and_then(Value::as_f64), o.get("ly").and_then(Value::as_f64)) {
+            o.remove("lx");
+            o.remove("ly");
+            let (lat, lon) = tf.arma_to_dcs(lx, ly);
+            if lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon) {
+                o.insert("llat".into(), Value::from((lat * 1e7).round() / 1e7));
+                o.insert("llon".into(), Value::from((lon * 1e7).round() / 1e7));
+            }
+        }
     }
     if t == "laser" {
         // Any whole number goes through. Whether DCS can use it is decided on the DCS side
@@ -288,6 +386,8 @@ mod tests {
             r#"{"t":"wimp","seq":5,"ts":20,"id":77,"type":"GBU_12","lat":41.97,"lon":44.12}"#,
             r#"{"t":"gun","seq":6,"ts":21,"on":true,"type":"GAU8_30_HE"}"#,
             r#"{"t":"jetdead","seq":7,"ts":30,"cause":"SA-18"}"#,
+            r#"{"t":"cm","seq":8,"ts":31,"flare":2}"#,
+            r#"{"t":"mission","seq":9,"ts":1,"map":"Caucasus"}"#,
         ];
         for s in samples {
             DcsMsg::parse(s.as_bytes()).unwrap_or_else(|e| panic!("{s}: {e}"));
@@ -325,13 +425,71 @@ mod tests {
     }
 
     #[test]
+    fn jet_turret_angles() {
+        let base = r#""t":"jet","seq":9,"ts":1,"lat":41.984185,"lon":44.113938,"agl":30,"hdg":0,"pitch":0,"bank":0"#;
+        // no turret: the array is exactly as before (12 items)
+        let (_, d) = to_sqf(&DcsMsg::parse(format!("{{{base}}}").as_bytes()).unwrap(), &tf(), &wm());
+        assert!(d.ends_with(",0.00,0.00,0]"), "{d}");
+        // turret: appended as [az, el], unrotated
+        let (_, d) = to_sqf(&DcsMsg::parse(format!("{{{base},\"gaz\":-35.5,\"gel\":-12.25}}").as_bytes()).unwrap(), &tf(), &wm());
+        assert!(d.ends_with(",0,[-35.50,-12.25]]"), "{d}");
+        // half a turret, or impossible angles, is rejected
+        assert!(DcsMsg::parse(format!("{{{base},\"gaz\":10}}").as_bytes()).is_err());
+        assert!(DcsMsg::parse(format!("{{{base},\"gaz\":10,\"gel\":95}}").as_bytes()).is_err());
+        assert!(DcsMsg::parse(format!("{{{base},\"gaz\":400,\"gel\":0}}").as_bytes()).is_err());
+        // sight without turret: turret slot left empty so the sight is always index 13
+        let (_, d) = to_sqf(&DcsMsg::parse(format!("{{{base},\"taz\":12,\"tel\":-8.5,\"las\":true}}").as_bytes()).unwrap(), &tf(), &wm());
+        assert!(d.ends_with(",0,[],[12.00,-8.50,true]]"), "{d}");
+        let (_, d) = to_sqf(&DcsMsg::parse(format!("{{{base},\"gaz\":1,\"gel\":2,\"taz\":3,\"tel\":4}}").as_bytes()).unwrap(), &tf(), &wm());
+        assert!(d.ends_with(",0,[1.00,2.00],[3.00,4.00,false]]"), "{d}");
+        assert!(DcsMsg::parse(format!("{{{base},\"taz\":3}}").as_bytes()).is_err());
+    }
+
+    #[test]
+    fn shot_carries_ammo_and_countermeasures() {
+        let (f, d) = to_sqf(&DcsMsg::parse(br#"{"t":"wshot","seq":3,"ts":2,"id":77,"type":"GBU_12","cat":"bomb","lat":41.98,"lon":44.11,"agl":1500}"#).unwrap(), &tf(), &wm());
+        assert_eq!(f, "wshot");
+        assert!(d.ends_with(r#","Bo_GBU12_LGB","impact",false]"#), "{d}");
+        let cm = DcsMsg::parse(br#"{"t":"cm","seq":8,"ts":31,"flare":2,"chaff":1}"#).unwrap();
+        assert_eq!(cm.stream(), 0);
+        assert_eq!(to_sqf(&cm, &tf(), &wm()), ("cm", "[2,1]".to_string()));
+        let mi = DcsMsg::parse(br#"{"t":"mission","seq":3,"ts":1,"map":"Caucasus"}"#).unwrap();
+        assert_eq!(mi.stream(), 1);
+        assert_eq!(to_sqf(&mi, &tf(), &wm()), ("mission", r#"["Caucasus",0.0,0.000]"#.to_string()));
+        let mi = DcsMsg::parse(br#"{"t":"mission","seq":3,"ts":1,"map":"Caucasus","up":61.27,"lag":0.0417}"#).unwrap();
+        assert_eq!(to_sqf(&mi, &tf(), &wm()).1, r#"["Caucasus",61.3,0.042]"#);
+        let h = DcsMsg::parse(br#"{"t":"hello","seq":1,"ts":0,"airframe":"AH-64D_BLK_II","dver":"2.9.10.4160","cal":"stale"}"#).unwrap();
+        assert_eq!(to_sqf(&h, &tf(), &wm()).1, r#"["","","AH-64D_BLK_II","","2.9.10.4160","stale"]"#);
+        let b = DcsMsg::parse(br#"{"t":"bldg","seq":4,"ts":2,"pts":[[41.984185,44.113938,9],[41.984185,44.113938,12.4]]}"#).unwrap();
+        assert_eq!(b.stream(), 1);
+        let (f, d) = to_sqf(&b, &tf(), &wm());
+        assert_eq!(f, "bldg");
+        assert!(d.starts_with("[[8000.") && d.ends_with(",12]]") && d.matches('[').count() == 3, "{d}");
+        assert!(DcsMsg::parse(br#"{"t":"bldg","seq":5,"ts":2,"pts":[[95,44,9]]}"#).is_err());
+    }
+
+    #[test]
     fn wimp_uses_weapon_map() {
         let m = DcsMsg::parse(br#"{"t":"wimp","seq":5,"ts":20,"id":77,"type":"GBU-12","lat":41.984185,"lon":44.113938}"#).unwrap();
         let (_, d) = to_sqf(&m, &tf(), &wm());
-        assert!(d.contains("\"Bo_GBU12_LGB\",") && d.ends_with(",300,\"impact\",false]"), "{d}");
+        assert!(d.contains("\"Bo_GBU12_LGB\",") && d.ends_with(",300,\"impact\",false,0.00,[0.00,0.00,0.00]]"), "{d}");
         let g = DcsMsg::parse(br#"{"t":"gun","seq":6,"ts":21,"on":true,"type":"GAU8_30_HE"}"#).unwrap();
         let (_, d) = to_sqf(&g, &tf(), &wm());
         assert_eq!(d, "[true,\"GAU8_30_HE\",\"Bo_Mk82\",true]");
+    }
+
+    #[test]
+    fn impact_height_and_direction() {
+        // flying east and down, last seen 6 m up: height and direction reach Arma in its own axes
+        let m = DcsMsg::parse(br#"{"t":"wimp","seq":5,"ts":20,"id":77,"type":"GBU_12","lat":41.984185,"lon":44.113938,"agl":6,"vel":[0,300,-80]}"#).unwrap();
+        let (_, d) = to_sqf(&m, &tf(), &wm());
+        let tail: Vec<f64> = d.rsplit(",false,").next().unwrap().replace(['[', ']'], "").split(',').map(|s| s.parse().unwrap()).collect();
+        assert_eq!(tail[0], 6.0);
+        assert!((tail[1] - 300.0).abs() < 1.0 && tail[2].abs() < 6.0 && tail[3] == -80.0, "{d}");
+        assert!(DcsMsg::parse(br#"{"t":"wimp","seq":1,"ts":1,"id":1,"type":"x","lat":41.9,"lon":44.1,"vel":[1e300,0,0]}"#).is_err());
+        // the laser spot's height goes through untouched
+        let w = arma_to_wire(r#"{"t":"laser","id":"a","x":8000,"y":8000,"h":5.5,"code":1688}"#, &tf(), 1, 0.0).unwrap();
+        assert!(w.contains("\"h\":5.5"), "{w}");
     }
 
     #[test]
@@ -343,7 +501,8 @@ mod tests {
         assert!(s.accept(11));
         assert!(s.accept(100_000));
         assert!(s.accept(1)); // restart
-        // a mission restart after a short session (seq under 1000) is seen by the time stamp
+
+        // a mission restart 20 s in: seq 600 -> 3, ts 20 -> 0.5. By seq alone it would be stale.
         let mut s = SeqTracker::default();
         assert!(s.accept_ts(600, 20.0));
         assert!(!s.accept_ts(599, 19.97)); // ordinary late packet still dropped
@@ -384,5 +543,12 @@ mod tests {
         assert!(arma_to_wire(r#"{"t":"notice","text":""}"#, &t, 1, 0.0).is_err());
         let big = format!(r#"{{"t":"notice","text":"{}"}}"#, "x".repeat(1300));
         assert!(arma_to_wire(&big, &t, 1, 0.0).is_err());
+        // a unit's lead point is converted too
+        let w = arma_to_wire(r#"{"t":"unit","id":3,"side":"red","kind":"inf_rifle","x":8000,"y":8000,"lx":8000,"ly":8010}"#, &tf(), 1, 0.0).unwrap();
+        let v: Value = serde_json::from_str(&w).unwrap();
+        assert!(v.get("lx").is_none() && v.get("x").is_none());
+        let north = (v["llat"].as_f64().unwrap() - v["lat"].as_f64().unwrap()) * 111_000.0;
+        assert!((north - 10.0).abs() < 0.5, "{w}");
+        assert!((v["llon"].as_f64().unwrap() - v["lon"].as_f64().unwrap()).abs() < 1e-5, "{w}");
     }
 }

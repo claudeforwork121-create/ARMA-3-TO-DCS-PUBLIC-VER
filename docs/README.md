@@ -8,8 +8,10 @@
 |---|---|
 | [first-boot.md](first-boot.md) | The first night on the PC, step by step |
 | [status.md](status.md) | What's tested, what's settled, and what still needs the game |
+| [test-matrix.md](test-matrix.md) | Every test, offline and in game, for both the A-10C and the AH-64D |
+| [failure-points.md](failure-points.md) | Every way the bridge can fail, the exact log line it leaves, and the fix |
 | [../install/README.md](../install/README.md) | The one-click installer |
-| [../phase0/README.md](../phase0/README.md) | The eight Phase 0 tests. The DCS pilot's half is in [../phase0/DCS-PILOT-GUIDE.md](../phase0/DCS-PILOT-GUIDE.md) |
+| [../phase0/README.md](../phase0/README.md) | The Phase 0 tests, each run in both aircraft. The DCS pilot's half is in [../phase0/DCS-PILOT-GUIDE.md](../phase0/DCS-PILOT-GUIDE.md) |
 
 ## Designs
 
@@ -27,6 +29,7 @@
 | [setup/georgia-terrain.md](setup/georgia-terrain.md) | PMC Georgia Tskhinvali, the real-world map under the DCS box |
 | [setup/acre2-jtac.md](setup/acre2-jtac.md) | ACRE2 radios for the solo JTAC |
 | [setup/hotas-tflight-x.md](setup/hotas-tflight-x.md) | T.Flight HOTAS X for DCS A-10C II and Arma |
+| [setup/two-houses.md](setup/two-houses.md) | DCS at one house, Arma at another: Tailscale, addresses, firewall, wired network |
 
 ## Reference
 

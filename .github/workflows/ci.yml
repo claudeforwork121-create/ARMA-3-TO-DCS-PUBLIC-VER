@@ -25,11 +25,28 @@ jobs:
       - name: DCS Lua against the stubbed DCS API
         working-directory: dcs/tests
         run: python -m unittest test_lua -v
-      - name: Build SQF-VM (pinned) to run Arma's scripts
+      - name: Lua syntax of every DCS script (both aircraft's tests are in test_lua)
+        run: |
+          python - <<'PY'
+          import glob, lupa
+          L = lupa.LuaRuntime()
+          for f in glob.glob("dcs/**/*.lua", recursive=True) + glob.glob("phase0/dcs/**/*.lua", recursive=True):
+              L.execute("local f, e = load(...); assert(f, e)", open(f, encoding="utf-8").read())
+              print("ok", f)
+          PY
+      - name: SQF static checks (case clashes fail the build; see dev/audit)
+        run: sh dev/audit/run_all.sh
+      - name: Build SQF-VM (pinned) for the Arma script tests
         run: |
           sudo apt-get install -y ninja-build >/dev/null
           echo "SQFVM=$(dev/build_sqfvm.sh "$RUNNER_TEMP/sqfvm" | tail -1)" >> "$GITHUB_ENV"
-      - name: Voice -> DLL -> Arma's AI pilot and drone, and back, offline over real UDP
+      - name: Arma bridge scripts in SQF-VM (turret, visuals, strike) and parse check
+        run: |
+          (cd arma/bridge/tests && python -m unittest test_turret test_vis test_strike -v)
+          for f in arma/bridge/*.sqf phase0/arma/*.sqf; do
+            if "$SQFVM" --automated --parse-only --input-sqf "$f" 2>&1 | grep -q 'ERR'; then echo "parse error: $f"; "$SQFVM" --automated --parse-only --input-sqf "$f"; exit 1; fi
+          done
+      - name: Whole stack offline (DCS scripts -> real DLL -> Arma's handlers, voice -> DLL -> Arma, and back)
         run: python -m unittest dev/stack/test_stack.py -v
 
   rust:
@@ -69,12 +86,14 @@ jobs:
         shell: pwsh
         run: |
           $err = $null
-          foreach ($f in "tools/pc_setup.ps1", "install/install.ps1") {
+          foreach ($f in "tools/pc_setup.ps1", "install/install.ps1", "tools/bridge_doctor.ps1", "tools/bridge_bundle.ps1") {
             [System.Management.Automation.Language.Parser]::ParseFile("$PWD/$f", [ref]$null, [ref]$err) | Out-Null
             if ($err) { $err | ForEach-Object { Write-Error "$f $($_.ToString())" }; exit 1 }
           }
           Get-Help ./install/install.ps1 | Out-Null
           Get-Help ./tools/pc_setup.ps1 | Out-Null
+          Get-Help ./tools/bridge_doctor.ps1 | Out-Null
+          Get-Help ./tools/bridge_bundle.ps1 | Out-Null
       - name: Test on Windows
         working-directory: extension
         run: cargo test
@@ -86,7 +105,8 @@ jobs:
           New-Item -ItemType Directory -Force out/phase1/@bridge, out/phase0/@bridge | Out-Null
           Copy-Item extension/target/release/bridge.dll out/phase1/@bridge/bridge_x64.dll
           Copy-Item phase0/extension/target/release/bridge.dll out/phase0/@bridge/bridge_x64.dll
-          "Built from $env:GITHUB_SHA on $(Get-Date -Format o)" | Set-Content out/BUILD.txt
+          $ver = ([regex]::Match((Get-Content extension/Cargo.toml -Raw), '(?m)^version\s*=\s*"([^"]+)"')).Groups[1].Value
+          "Built from $env:GITHUB_SHA on $(Get-Date -Format o) version $ver" | Set-Content out/BUILD.txt
       - name: Run the installer against a fake Arma folder
         shell: powershell
         run: |

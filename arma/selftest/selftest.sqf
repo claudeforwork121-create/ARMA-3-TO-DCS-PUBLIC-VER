@@ -29,7 +29,13 @@ private _ver = "bridge" callExtension "version";
 if (_ver == "") then {
     ["FAIL", "bridge extension", "not loaded: enable @bridge in the Launcher, BattlEye OFF, and check bridge_x64.dll is in <Arma 3>\@bridge"] call _add;
 } else {
-    ["PASS", "bridge extension", "version " + _ver] call _add;
+    private _vnum = { private _p = (_this splitString ".") apply { parseNumber _x }; while { count _p < 3 } do { _p pushBack 0 }; (_p select 0) * 1e6 + (_p select 1) * 1e3 + (_p select 2) };
+    private _need = if (isNil "bridge_cfg") then { "0.3.0" } else { bridge_cfg getOrDefault ["dll_min", "0.3.0"] };   // keep in step with bridge_init.sqf
+    if ((_ver call _vnum) < (_need call _vnum)) then {
+        ["WARN", "bridge extension", format ["version %1 is older than these scripts need (%2): reinstall bridge-dll-windows from the same repo", _ver, _need]] call _add;
+    } else {
+        ["PASS", "bridge extension", "version " + _ver] call _add;
+    };
     private _s = ("bridge" callExtension ["cas_stats", []]) select 0;
     if (_s == "") then {
         ["FAIL", "AI CAS commands in the DLL", "old DLL without cas_*: download the newest bridge-dll-windows artifact"] call _add;
