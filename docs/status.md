@@ -34,7 +34,7 @@ Last updated 2026-12-23. **Nothing has run inside Arma 3 or DCS yet.** Everythin
 | **Matching map, automatic route:** GameRealisticMap config, build, and DCS-to-real-world alignment from road overlap (`auto_map.py` and `make_map.ps1` in tools) | Python tested (corner round-trip, a synthetic 12 m shift found within 2 m); GameRealisticMap itself not yet run (needs Windows and Arma 3) | `tools/` |
 | Ride-along helicopters (H1): boardable shadow, locked pilot seat, doors shut in the air, landing on Arma ground, AI lands it if DCS goes quiet, lost in Arma when lost in DCS | SQF-VM tested (states), full stack test passes | `bridge_init.sqf` |
 | Laser safety-zone warning (JP 3-09.3: 10 deg either side of the target-to-designator line) to the DCS pilot and the designator | SQF-VM tested (zone maths) | `bridge_init.sqf` |
-| Server telemetry: the DCS server's mission script sends the pilot's aircraft (no Export.lua for the pilot) and every other blue player aircraft | Lua and Rust tested; off by default (`server_telemetry`), other aircraft on | `bridge_ms.lua`, `core/src/messages.rs` |
+| Server telemetry: the DCS server's mission script sends the pilot's aircraft (no Export.lua for the pilot) and every other blue player aircraft | Lua and Rust tested; off by default (`server_telemetry`), other aircraft on. Other aircraft drawn on every Arma screen (23 Dec): SQF-VM tested (prediction, helicopter detection), stack test passes | `bridge_ms.lua`, `core/src/messages.rs`, `bridge_init.sqf` |
 
 ## Open questions settled from source (2026-12-19)
 
@@ -69,6 +69,7 @@ These were marked VERIFY. Each was checked against the mod's own source or the A
 | Do the DCS aircraft and the JTAC's marks show on ATAK/WinTAK? | `tak.json` with `udp:239.2.3.1:6969`, a phone or PC with ATAK/WinTAK on the same network |
 | Does the terrain dump run in DCS, and do roads and scenery come out right? | A 2 km box with `step = 20` first (`design/matching-map.md`) |
 | Server telemetry: bank sign matches Export.lua; nose gear is draw argument 0 | Fly with both running once and compare the `[BRG]` jet lines |
+| Other DCS aircraft: the stand-ins look right in the air and disappear 10 s after they leave | Fly a second player aircraft with `server_telemetry` on |
 | Ride-along: doors lock in the air (`lockCargo`), the GetOut catch, the AI lands it (`land "LAND"`), RHS MELB class names | Phase 0 Test 15 (`design/radio-srs.md` H0); then as a client on a dedicated server for jitter |
 | Do the DCS pilot and an Arma player talk over SRS with the stock SRS client in EAM mode? | `design/radio-srs.md` step R0, first night with the pilot |
 | Does a passenger stay seated and see no jitter in a server-moved helicopter at 0–80 kt? | Phase 0 Test 15 (`design/radio-srs.md` H0) |

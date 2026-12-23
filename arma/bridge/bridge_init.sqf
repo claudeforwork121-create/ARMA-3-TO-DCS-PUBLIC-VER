@@ -168,6 +168,22 @@ bridge_fnc_laserZone = {
     [_off, ["outside", ["attack", "safety"] select (_off <= _safe)] select (_off <= _attack)]
 };
 
+// DCS helicopters by type name (as the DLL's TAK feed decides it)
+bridge_fnc_isRotary = {
+    params ["_af"];
+    private _a = toUpper _af;
+    (["AH-64", "AH64", "UH-1", "UH1", "UH-60", "MH-60", "CH-47", "MI-8", "MI-24", "MI-28", "KA-50", "KA50", "SA342", "OH58", "OH-58", "OH-6", "AH-6", "MH-6", "AH6", "MH6"] findIf { (_a find _x) >= 0 }) >= 0
+};
+
+// where another DCS aircraft is now, from its last "air" entry [uid, cs, af, x, y, alt, heading, vel, received]:
+// carried forward along its velocity, at most air_predict_s. Returns [ASL position, heading].
+bridge_fnc_airPredict = {
+    params ["_e", "_now", ["_max", 2]];
+    _e params ["", "", "", "_x", "_y", "_alt", "_h", "_v", "_t"];
+    private _age = ((_now - _t) max 0) min _max;
+    [[_x + (_v select 0) * _age, _y + (_v select 1) * _age, _alt + (_v select 2) * _age], _h]
+};
+
 // how far ahead to carry a state: never more than predict_max_s, so a pause in DCS or a lost
 // link leaves the aircraft where it was last seen instead of flying it off along its old velocity
 bridge_fnc_age = {
@@ -227,6 +243,8 @@ if (isServer) then {
     bridge_visIds = createHashMap;  // DCS weapon id -> category, for weapons drawn in flight
     bridge_airframe = "";
     bridge_air = createHashMap;   // other DCS player aircraft by unit id -> [callsign, airframe, x, y, alt, heading, vel, received]
+    bridge_airPV = [];            // the same, as [[uid, callsign, airframe, x, y, alt, heading, vel, received], ...] for every screen
+    bridge_airPvAt = -1;
     bridge_hitWin = [0, 0];         // [window start, hits in it] for hit_rate
     bridge_bldgTypes = ["BUILDING", "HOUSE", "CHURCH", "CHAPEL", "FUEL STATION", "HOSPITAL", "TOWER", "LIGHTHOUSE", "VIEW-TOWER", "WATERTOWER", "BUNKER", "FORTRESS"];
     bridge_bldgSent = createHashMap;
@@ -410,10 +428,16 @@ if (isServer) then {
                 ["GUN", [["on", _on], ["weapon", _type], ["ammo", bridge_gunAmmo]]] call bridge_log;
             };
             case "air": {
-                // another player aircraft on the DCS server (server telemetry): kept for later use, logged once
+                // another player aircraft on the DCS server (server telemetry): logged once, drawn on every screen
                 _d params ["_uid", "_cs", "_af", "_ax", "_ay", "_alt", "_ah", "_av"];
                 if !(_uid in bridge_air) then { ["AIR", [["uid", _uid], ["callsign", _cs], ["airframe", _af]]] call bridge_log; };
                 bridge_air set [_uid, [_cs, _af, _ax, _ay, _alt, _ah, _av, time]];
+                // to every screen, at most 5 times a second for all of them together
+                if (time - bridge_airPvAt > 0.2) then {
+                    bridge_airPvAt = time;
+                    bridge_airPV = (bridge_air toArray false) apply { [_x select 0] + (_x select 1) };
+                    publicVariable "bridge_airPV";
+                };
             };
             case "jetdead": {
                 ["JETDEAD", [["cause", _d select 0]]] call bridge_log; bridge_gunOn = false; publicVariable "bridge_gunOn";
@@ -1191,6 +1215,51 @@ if (hasInterface) then {
         bridge_proxy setVectorDirAndUp [_dir, _up];
         bridge_proxy setVelocity (_st select 7);
         bridge_proxy animateSource ["gear", 1 - (_st select 9), true];   // VERIFY source name for your proxy model
+    }];
+
+    // Other DCS player aircraft (server telemetry "air"): a local stand-in each, smoothed like the main
+    // one but simpler (heading only, no bank). Class: the airframes table if it lists the type, else a
+    // stock jet or helicopter. Gone after air_stale_s without an update.
+    bridge_airDrawn = createHashMap;    // uid -> [object, displayed position]
+    addMissionEventHandler ["EachFrame", {
+        if !(bridge_cfg getOrDefault ["air_draw", true]) exitWith {};
+        private _now = time;
+        private _seen = [];
+        {
+            private _e = _x;
+            _e params ["_uid", "_cs", "_af", "", "", "", "", "", "_t"];
+            if (_now - _t < (bridge_cfg getOrDefault ["air_stale_s", 10])) then {
+                _seen pushBack _uid;
+                private _d = bridge_airDrawn getOrDefault [_uid, []];
+                if (_d isEqualTo [] || { isNull (_d select 0) }) then {
+                    private _row = (bridge_cfg getOrDefault ["airframes", createHashMap]) getOrDefault [_af, []];
+                    private _c = if (_row isEqualTo []) then { [] } else { ((_row select 0) splitString "|") select { isClass (configFile >> "CfgVehicles" >> _x) } };
+                    private _cls = if (_c isEqualTo []) then {
+                        bridge_cfg getOrDefault [["air_class_fixed", "air_class_rotary"] select ([_af] call bridge_fnc_isRotary),
+                            ["B_Plane_CAS_01_dynamicLoadout_F", "B_Heli_Light_01_F"] select ([_af] call bridge_fnc_isRotary)]
+                    } else { _c select 0 };
+                    private _p0 = ([_e, _now] call bridge_fnc_airPredict) select 0;
+                    private _o = _cls createVehicleLocal [_p0 select 0, _p0 select 1, 500];
+                    _o allowDamage false;
+                    _o enableSimulation false;
+                    _o engineOn true;
+                    _d = [_o, _p0];
+                    bridge_airDrawn set [_uid, _d];
+                };
+                ([_e, _now, bridge_cfg getOrDefault ["air_predict_s", 2]] call bridge_fnc_airPredict) params ["_p", "_h"];
+                _p set [2, (_p select 2) max ((getTerrainHeightASL _p) + 0.5)];   // DCS sea level vs Arma ground: never under it
+                private _disp = _d select 1;
+                if ((_disp distance _p) > 300) then { _disp = _p; };
+                _disp = _disp vectorAdd ((_p vectorDiff _disp) vectorMultiply (1 - exp (-diag_deltaTime / 0.25)));
+                _d set [1, _disp];
+                private _o = _d select 0;
+                _o setPosASL _disp;
+                _o setVectorDirAndUp [[sin _h, cos _h, 0], [0, 0, 1]];
+            };
+        } forEach (missionNamespace getVariable ["bridge_airPV", []]);
+        {
+            if !(_x in _seen) then { deleteVehicle ((bridge_airDrawn get _x) select 0); bridge_airDrawn deleteAt _x; };
+        } forEach (keys bridge_airDrawn);
     }];
 
     // IR strobe scroll-wheel actions (the "virtual" strobe; works without the ACE item).
