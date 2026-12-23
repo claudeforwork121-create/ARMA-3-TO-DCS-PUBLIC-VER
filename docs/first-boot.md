@@ -63,6 +63,26 @@ Double-click **AI Pilot**. Hold Caps Lock and talk.
 4. Survey the TRPs, calibrate (`docs/calibration.md`), and re-run `tools/ops_graphics.py --transform config/transform.json`.
 5. First generated scenario: `tools/scenario_gen.py --mode cas_dry --difficulty 0`, fly it, then score it with `tools/score.py`.
 
+## 9. Matching map, automatic (added 23 Dec 2026, [design/matching-map.md](design/matching-map.md))
+
+One-time installs on the PC:
+1. **GameRealisticMap Studio**, from the Microsoft Store or its GitHub releases. Open it once, so it finds Arma 3 and writes its model list.
+2. **Arma 3 Tools** (Steam), and open it once.
+3. **Mikero's PboProject** (free version).
+
+Then:
+
+4. **DCS terrain dump.** Put `ArmaBridgeTerrainDump.lua` in `Saved Games\DCS\Scripts\Hooks\` and `terrain_dump_ms.lua` in `Saved Games\DCS\Scripts\ArmaBridge\`. Write the request file (the design doc has it), start any mission on the map, and wait for "dump finished" in dcs.log. Try a 2 km box with `step = 20` first.
+5. **Build and line up:**
+
+   ```
+   powershell -ExecutionPolicy Bypass -File tools\make_map.ps1 -Lat 41.985 -Lon 44.115 -Name gori_dcs
+   ```
+
+   This writes `config\transform.json`, builds the mod (minutes to hours) and lines it up with DCS's roads.
+6. **Load it:** add the new map mod, plus the GameRealisticMap asset mod it asks for, in the Arma 3 Launcher. Open it in Eden and check that a few DCS landmarks are where they should be.
+
+
 ## Known gaps (not fixable before the PC is back)
 
 | Gap | Why | What happens meanwhile |
