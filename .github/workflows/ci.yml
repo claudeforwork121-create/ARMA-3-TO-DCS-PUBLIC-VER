@@ -25,6 +25,12 @@ jobs:
       - name: DCS Lua against the stubbed DCS API
         working-directory: dcs/tests
         run: python -m unittest test_lua -v
+      - name: Build SQF-VM (pinned) to run Arma's scripts
+        run: |
+          sudo apt-get install -y ninja-build >/dev/null
+          echo "SQFVM=$(dev/build_sqfvm.sh "$RUNNER_TEMP/sqfvm" | tail -1)" >> "$GITHUB_ENV"
+      - name: Voice -> DLL -> Arma's AI pilot and drone, and back, offline over real UDP
+        run: python -m unittest dev/stack/test_stack.py -v
 
   rust:
     name: Rust tests (Linux)

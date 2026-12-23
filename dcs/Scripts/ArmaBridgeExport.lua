@@ -26,6 +26,11 @@ local function f(v, n)
   return string.format("%." .. (n or 6) .. "f", v)
 end
 
+-- a string for inside JSON quotes: \ and " escaped, control characters dropped
+local function js(v)
+  return (tostring(v):gsub('[\\"]', '\\%0'):gsub("%c", " "))
+end
+
 local function send(s)
   if AB.udp then AB.udp:sendto(s, HOST, PORT) end
 end
@@ -45,9 +50,11 @@ local function abAfterNextFrame()
     AB.next_hello = t + 1
     local me = LoGetSelfData and LoGetSelfData()
     AB.seq = AB.seq + 1
+    -- pilot and airframe escaped: a quote or backslash in a callsign made the JSON invalid, so the
+    -- DLL refused the hello. The export environment can't see the map; bridge_ms.lua knows it.
     send(string.format('{"t":"hello","seq":%d,"ts":%s,"ver":"1","map":"%s","pilot":"%s","airframe":"%s"}',
-      AB.seq, f(t, 3), tostring(LoGetMissionStartTime and "Caucasus" or "?"),
-      tostring(LoGetPilotName and LoGetPilotName() or "?"), tostring(me and me.Name or "?")))
+      AB.seq, f(t, 3), "",
+      js(LoGetPilotName and LoGetPilotName() or "?"), js(me and me.Name or "?")))
   end
   if t < AB.next_jet then return end
   AB.next_jet = t + RATE

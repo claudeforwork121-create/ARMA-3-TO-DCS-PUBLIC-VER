@@ -300,7 +300,7 @@ class MissionScript(unittest.TestCase):
           LoGetVectorVelocity = function() return { x = 5, y = -2, z = 150 } end
           LoGetMechInfo = function() return { gear = { value = 0 }, flaps = { value = 0.5 } } end
           LoGetAltitudeAboveGroundLevel = function() return 900 end
-          LoGetPilotName = function() return "Buddy" end
+          LoGetPilotName = function() return 'Buddy "Hog" \\ L' end   -- a quote and a backslash in the callsign
           prev_called = 0
           LuaExportAfterNextFrame = function() prev_called = prev_called + 1 end
         """)
@@ -309,6 +309,7 @@ class MissionScript(unittest.TestCase):
         L.execute("LuaExportStart(); LuaExportAfterNextFrame(); t = 10.01; LuaExportAfterNextFrame(); t = 10.04; LuaExportAfterNextFrame()")
         msgs = [json.loads(L.eval(f"sent[{i}]")) for i in range(1, L.eval("#sent") + 1)]
         self.assertEqual([m["t"] for m in msgs], ["hello", "jet", "jet"])   # 10.01 skipped (30 Hz)
+        self.assertEqual((msgs[0]["pilot"], msgs[0]["airframe"]), ('Buddy "Hog" \\ L', "A-10C_2"))   # escaped, valid JSON
         j = msgs[1]
         self.assertEqual(j["vel"], [5, 150, -2])
         self.assertAlmostEqual(j["hdg"], 1.5)

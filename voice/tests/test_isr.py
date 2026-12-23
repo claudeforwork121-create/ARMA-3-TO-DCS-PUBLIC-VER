@@ -23,6 +23,16 @@ class TestISR(unittest.TestCase):
     def test_trp_and_me(self):
         t, _ = isr.parse("Overlord, slew TRP 3")
         self.assertEqual(t["grid"], {"trp": "3"})
+        # the radius as people say it, not only "radius N"; a height still needs angels / feet
+        self.assertEqual(isr.parse("orbit 500 meters")[0]["radius"], 500)
+        self.assertEqual(isr.parse("orbit my position, 2 k")[0]["radius"], 2000)
+        self.assertNotIn("radius", isr.parse("orbit my position, angels 5")[0])
+        for grid in ("37M LM 123 456", "33K VB 123 456", "38T LM 123 456"):   # zones ending in M or K aren't metres / km
+            self.assertNotIn("radius", isr.parse(f"orbit grid {grid}")[0], grid)
+        self.assertEqual(isr.parse("orbit grid 37M LM 123 456, 800 meters")[0]["radius"], 800)
+        # "eyes on" / "look at" a grid points the sensor like "slew"
+        for words in ("eyes on grid 38T LM 123 456", "look at grid 38T LM 123 456"):
+            self.assertEqual(isr.parse(words)[0]["cmd"], "slew", words)
         t, _ = isr.parse("orbit my position")
         self.assertIn("jtac", t["grid"])
 
