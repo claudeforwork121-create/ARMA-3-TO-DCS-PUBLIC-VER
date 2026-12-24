@@ -40,6 +40,7 @@ Not goals: matching every building or tree, real TAK apps (ATAK/iTAK/WinTAK) or 
 Also added 23 Dec 2026, to match the rival setup:
 - **Server telemetry** (`bridge_ms.lua` `server_telemetry`): the mission script on the DCS server reads the pilot's aircraft itself, so the pilot needs no Export.lua. Every other blue player aircraft goes out as `air`. Arma logs them, TAK shows them, and since 23 Dec every Arma screen draws each one as a smoothed local stand-in, 4 updates a second, heading only. Settings: `air_draw`, `air_stale_s`, `air_class_fixed`, `air_class_rotary`. They can't be shot at: only the main aircraft has a shadow. The Apache's turret, TADS and laser trigger still need Export.lua.
 - **TAK feed** (`tak.json`): Cursor-on-Target for real TAK apps. This reverses the 14 Dec note above: it's optional, on top of cTab, not instead of it.
+- **ROVER feed** (`rover.json`): the DCS pilot's pod or TADS picture on an Arma screen and in any browser, the other direction from the mirrored units. See [rover.md](rover.md).
 - **Laser safety-zone warning** (JP 3-09.3 Fig V-13): a DCS aircraft inbound within 10 km and inside 10° of a ground laser's target-to-designator line gets a DCS notice, and the designator gets a hint.
 - **Matching map tools**: [matching-map.md](matching-map.md).
 

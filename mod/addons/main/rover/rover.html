@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ROVER</title>
+<!-- The ROVER screen inside Arma (arma/bridge/bridge_rover.sqf pushes frames with ExecJS).
+     A plain page with no network access: every picture arrives as base64 from the game. -->
+<style>
+ html,body{margin:0;height:100%;background:#111;color:#9c9;font:bold 13px monospace;overflow:hidden}
+ #bezel{position:absolute;inset:0;border:10px solid #2b2b26;border-radius:8px;box-sizing:border-box;display:flex;flex-direction:column}
+ #top{display:flex;justify-content:space-between;padding:3px 6px;background:#1d1d19}
+ #pic{flex:1;display:flex;align-items:center;justify-content:center;background:#000;position:relative}
+ #pic img{max-width:100%;max-height:100%;image-rendering:pixelated}
+ #ns{position:absolute;color:#c66;font-size:20px;letter-spacing:2px}
+</style></head>
+<body><div id="bezel">
+ <div id="top"><span>ROVER</span><span id="age">--</span></div>
+ <div id="pic"><img id="img" alt=""><div id="ns">NO SIGNAL</div></div>
+</div>
+<script>
+var last = 0;
+function show(seq, w, h, b64) {
+  if (seq <= last && last - seq < 1000) return;   // an old frame arriving late (a restarted feed starts again at 1)
+  last = seq;
+  document.getElementById('img').src = 'data:image/jpeg;base64,' + b64;
+  document.getElementById('ns').style.display = 'none';
+  document.getElementById('age').textContent = w + 'x' + h + '  #' + seq;
+}
+function nosignal() {
+  document.getElementById('ns').style.display = 'block';
+  document.getElementById('age').textContent = '--';
+}
+</script></body></html>

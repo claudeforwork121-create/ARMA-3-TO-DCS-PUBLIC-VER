@@ -47,3 +47,17 @@ class CfgWeapons {
         class ItemInfo: InventoryItem_Base_F { mass = 18; };
     };
 };
+
+// ROVER screen (arma/bridge/bridge_rover.sqf, docs/design/rover.md): an embedded web page that shows
+// the DCS pilot's pod picture. The page loads no network content; frames arrive from the game.
+// VERIFY: CT_WEBBROWSER (type 106) on the stable branch, and the allowedHTMLLoadURIs entry format.
+class LH_RoverBrowser {
+    idc = -1;
+    type = 106;
+    style = 0;
+    x = 0; y = 0; w = 0.4; h = 0.5;
+    url = "file://lh/main/rover/rover.html";
+};
+class CfgCommands {
+    allowedHTMLLoadURIs[] += {"file://lh/main/rover/*"};
+};

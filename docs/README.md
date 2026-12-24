@@ -20,6 +20,7 @@
 | [design/bridge.md](design/bridge.md) | The DCS ↔ Arma bridge: transport, messages, jets, weapons, laser, AA |
 | [design/ai-cas-pilot.md](design/ai-cas-pilot.md) | The AI CAS pilot and ISR drone: voice, 9-line, attack runs, coaching |
 | [design/radio-srs.md](design/radio-srs.md) | Radios on DCS SRS (decided 23 Dec 2026) and ride-along helicopters flown from DCS |
+| [design/rover.md](design/rover.md) | ROVER feed: the DCS pod or TADS picture, live, for Arma players and any browser (23 Dec 2026) |
 | [design/matching-map.md](design/matching-map.md) | Matching map: built automatically with GameRealisticMap and lined up with DCS's roads; manual fallback from DCS's own heights and buildings (23 Dec 2026) |
 | [design/campaign.md](design/campaign.md) | Operation Long Haul: survivability, logistics, operations, unlocks |
 

@@ -15,12 +15,15 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test-only packages
-        run: pip install lupa pyproj numpy scipy
+        run: pip install lupa pyproj numpy scipy pillow
       - name: Python tools
         working-directory: tools
         run: python -m unittest test_transform test_scenario_gen test_score test_replay test_killhouse test_progression test_cas_score -v
       - name: Voice service (parser, pilot brain, stress, lines, sound)
         working-directory: voice
+        run: python -m unittest discover tests -v
+      - name: ROVER feed on the pilot's PC (demo picture, fake bridge, browser stream)
+        working-directory: rover
         run: python -m unittest discover tests -v
       - name: DCS Lua against the stubbed DCS API
         working-directory: dcs/tests
@@ -40,9 +43,9 @@ jobs:
         run: |
           sudo apt-get install -y ninja-build >/dev/null
           echo "SQFVM=$(dev/build_sqfvm.sh "$RUNNER_TEMP/sqfvm" | tail -1)" >> "$GITHUB_ENV"
-      - name: Arma bridge scripts in SQF-VM (turret, visuals, strike) and parse check
+      - name: Arma bridge scripts in SQF-VM (turret, visuals, strike, ride-along, air, ROVER) and parse check
         run: |
-          (cd arma/bridge/tests && python -m unittest test_turret test_vis test_strike -v)
+          (cd arma/bridge/tests && python -m unittest test_turret test_vis test_strike test_ride_laser test_air test_rover -v)
           for f in arma/bridge/*.sqf phase0/arma/*.sqf; do
             if "$SQFVM" --automated --parse-only --input-sqf "$f" 2>&1 | grep -q 'ERR'; then echo "parse error: $f"; "$SQFVM" --automated --parse-only --input-sqf "$f"; exit 1; fi
           done
