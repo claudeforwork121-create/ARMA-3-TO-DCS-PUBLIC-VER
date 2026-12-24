@@ -23,7 +23,9 @@ if (isNil "bridge_cfg") then {
     bridge_cfg = createHashMapFromArray [
         ["listen", 49500], ["dcs_host", "127.0.0.1"], ["dcs_port", 49501],
         ["rover", true],                                      // ROVER screen actions (bridge_rover.sqf; needs rover.json on the server)
-        ["rover_items", []],                                  // item classes needed to open it; [] = anyone
+        ["rover_items", []],                                  // item classes needed to open the stand-alone screen; [] = anyone
+        ["rover_standalone", "auto"],                         // stand-alone screen: "auto" = only without cTab; true; false
+        ["rover_fov", 0.25], ["rover_pip", 2],                // cTab pod camera: field of view, PiP mode (2 white hot, 7 black hot, 0 TV)
         ["rover_page", ""],                                   // page to LoadFile instead of the control's url (VERIFY), e.g. a mission's rover.html
         ["proxy_class", "B_Plane_CAS_01_dynamicLoadout_F"],   // what the jet looks like in Arma
         ["shadow", true],                                     // AA shadow jet (Test 5): VERIFY lockable
@@ -460,6 +462,7 @@ if (isServer) then {
             case "hello": {
                 private _af = _d select 2;
                 _d params ["", "", "", "", ["_dver", ""], ["_cal", ""]];
+                bridge_pilotName = _d select 1;              // the ROVER feed's name in cTab
                 private _calOk = !(_cal in ["stale", "suspect"]);
                 if (_calOk != bridge_calOk) then {
                     bridge_calOk = _calOk;

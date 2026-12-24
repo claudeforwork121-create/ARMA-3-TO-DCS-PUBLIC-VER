@@ -16,7 +16,10 @@
 </div>
 <script>
 var last = 0;
-function show(seq, w, h, b64) {
+function show(seq, w, h, b64, bare) {
+  // bare: inside cTab, whose own frame is round it, so no bezel or title bar
+  document.getElementById('bezel').style.border = bare ? '0' : '';
+  document.getElementById('top').style.display = bare ? 'none' : '';
   if (seq <= last && last - seq < 1000) return;   // an old frame arriving late (a restarted feed starts again at 1)
   last = seq;
   document.getElementById('img').src = 'data:image/jpeg;base64,' + b64;

@@ -35,7 +35,7 @@ Last updated 2026-12-23. **Nothing has run inside Arma 3 or DCS yet.** Everythin
 | Ride-along helicopters (H1): boardable shadow, locked pilot seat, doors shut in the air, landing on Arma ground, AI lands it if DCS goes quiet, lost in Arma when lost in DCS | SQF-VM tested (states), full stack test passes | `bridge_init.sqf` |
 | Laser safety-zone warning (JP 3-09.3: 10 deg either side of the target-to-designator line) to the DCS pilot and the designator | SQF-VM tested (zone maths) | `bridge_init.sqf` |
 | Server telemetry: the DCS server's mission script sends the pilot's aircraft (no Export.lua for the pilot) and every other blue player aircraft | Lua and Rust tested; off by default (`server_telemetry`), other aircraft on. Other aircraft drawn on every Arma screen (23 Dec): SQF-VM tested (prediction, helicopter detection), stack test passes | `bridge_ms.lua`, `core/src/messages.rs`, `bridge_init.sqf` |
-| ROVER feed: the DCS pod or TADS picture, live, on an Arma screen and in any browser ([design/rover.md](design/rover.md)) | Python, Rust and SQF-VM tested (capture with a demo picture, frames through the DLL, pieces put together); the browser control and the DCS viewport export not yet run | `rover/`, `extension/src/rover.rs`, `bridge_rover.sqf`, `dcs/MonitorSetup/` |
+| ROVER feed: the DCS pod or TADS picture, live, in **cTab** (helmet-cam page "<pilot> TGP"/"TADS": Arma's view where the DCS sight looks, with the real DCS picture over it) and in any browser ([design/rover.md](design/rover.md)) | Python, Rust and SQF-VM tested (capture with a demo picture, frames through the DLL, pieces put together, cTab camera aim); cTab, the browser control and the DCS viewport export not yet run | `rover/`, `extension/src/rover.rs`, `bridge_rover.sqf`, `dcs/MonitorSetup/` |
 
 ## Open questions settled from source (2026-12-19)
 
@@ -68,7 +68,7 @@ These were marked VERIFY. Each was checked against the mod's own source or the A
 | Can Piper's voice go into ACRE2? (only until the voice service joins SRS, `design/radio-srs.md` step R2) | Voice first run |
 | Does `srs_probe` join a real SRS server and hear the DCS pilot? | `cargo run --example srs_probe -- <server> PROBE 40.4 FM` with SRS running |
 | Do the DCS aircraft and the JTAC's marks show on ATAK/WinTAK? | `tak.json` with `udp:239.2.3.1:6969`, a phone or PC with ATAK/WinTAK on the same network |
-| ROVER: does the browser control show the frames smoothly (`ExecJS` at 4 a second); do exported viewports still draw in VR; AH-64D MPD viewport names | `rover_feed.py --demo` first, then the A-10C pod on the right MFCD ([design/rover.md](design/rover.md)) |
+| ROVER: the feed on cTab's helmet-cam page, the camera off the stand-in, the browser control on top of cTab's video; does it show the frames smoothly (`ExecJS` at 4 a second); do exported viewports still draw in VR; AH-64D MPD viewport names | `rover_feed.py --demo` first, then the A-10C pod on the right MFCD ([design/rover.md](design/rover.md)) |
 | Does the terrain dump run in DCS, and do roads and scenery come out right? | A 2 km box with `step = 20` first (`design/matching-map.md`) |
 | Server telemetry: bank sign matches Export.lua; nose gear is draw argument 0 | Fly with both running once and compare the `[BRG]` jet lines |
 | Other DCS aircraft: the stand-ins look right in the air and disappear 10 s after they leave | Fly a second player aircraft with `server_telemetry` on |
