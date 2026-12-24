@@ -8,7 +8,8 @@ SRC = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bridg
 
 def piece_fn():
     m = re.search(r"bridge_roverBuf = \[-1, 0, 0, 0, \[\]\];.*?\nbridge_fnc_roverPiece = \{.*?\n\};", SRC, re.S)
-    return m.group(0)
+    a = re.search(r"\nbridge_fnc_roverAim = \{.*?\n\};", SRC, re.S)
+    return m.group(0) + a.group(0)
 
 
 def run(calls):
@@ -39,6 +40,18 @@ class Rover(unittest.TestCase):
         got = run(['[[1,3,2,1,1,"AA"]] call bridge_fnc_roverPiece', '[[1,0,0,1,1,"AA"]] call bridge_fnc_roverPiece',
                    '[[1,0,1,1,1,""]] call bridge_fnc_roverPiece', '[[]] call bridge_fnc_roverPiece'])
         self.assertEqual(got, [[], [], [], []])
+
+
+@unittest.skipUnless(t.VM, "sqfvm not found")
+class CtabAim(unittest.TestCase):
+    def test_sight_point_when_there_is_one(self):
+        self.assertEqual(run(['[[100,200,1500], 90, [900,250,40]] call bridge_fnc_roverAim']), [[900, 250, 40]])
+
+    def test_otherwise_30_degrees_below_the_nose(self):
+        (x, y, z), = run(['[[0,0,2000], 90, []] call bridge_fnc_roverAim'])
+        self.assertAlmostEqual(x, 2598.08, places=1)    # 3 km out, heading east
+        self.assertAlmostEqual(y, 0, places=3)
+        self.assertAlmostEqual(z, 500, places=3)        # 1.5 km below the jet
 
 
 if __name__ == "__main__":

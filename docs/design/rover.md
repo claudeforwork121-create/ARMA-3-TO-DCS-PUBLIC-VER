@@ -30,10 +30,14 @@ rover_feed.py grabs it 4x a second,         base64 pieces, at most          the 
    - Copy `config/rover.example.json` to `rover.json` next to `transform.json`.
    - The bridge's start message then says `ROVER feed on tcp 7781`. Open that TCP port to the pilot's PC.
    - `"bridge" callExtension "rover_stats"` gives `[frames in, frames passed to Arma, bad connections]`.
-3. **Arma players.**
-   - Scroll wheel **ROVER: watch the pod** opens a tablet-sized screen at the bottom-right; **ROVER: close** shuts it.
-   - It shows **NO SIGNAL** when frames stop for 3 s.
-   - `bridge_cfg` `rover_items` can limit it to players carrying given items (for example a JTAC's tablet).
+3. **Arma players, in cTab** (changed 23 Dec 2026: cTab is the main screen).
+   - **Where it shows.** The pod appears on every tablet's **helmet-cam page** as **"<pilot> TGP"** (A-10C) or **"<pilot> TADS"** (AH-64D). The name comes from DCS, or from `rover_callsign`.
+   - **How it gets there.** A hidden, invisible stand-in under the DCS jet carries cTab's helmet-cam item (`ItemcTabHCam`). This is the same trick the AI pilot's "HOG 11 TGP" uses (`ai_cas_rover.sqf`), checked against cTab's source (`cTab_fnc_updateLists`, `cTab_fnc_createHelmetCam`).
+   - **What opening it shows, in two layers:**
+     - **Arma's own view of the pod.** cTab's camera flies from the jet to where the DCS sight meets the Arma ground (`bridge_podLook`, worked out on the server from the calibrated sight angles), in white hot by default. If DCS gives no sight angles (the A-10C pod may not be readable), it looks 30° below the nose, 3 km out. This layer works without the screen-grab script, and it shows the real Arma units.
+     - **The real DCS picture on top.** While frames from `rover_feed.py` arrive, a web-browser control sits exactly over cTab's video and shows them. If they stop for 3 s, it comes off and Arma's view shows again.
+   - **Frames go only to players who have that feed open.**
+   - **The stand-alone screen** (scroll wheel **ROVER: watch the pod**, tablet-sized at the bottom-right, with **NO SIGNAL** when frames stop) is only there **when cTab isn't loaded**. `rover_standalone` changes that. `rover_items` limits who can open it.
 4. **Anyone else**, such as a phone, a second monitor or a spectator: open `http://<pilot's PC>:8090/` in a browser. That stream comes straight from the pilot's PC and doesn't touch Arma.
 
 ## Formats
@@ -61,7 +65,11 @@ rover_feed.py grabs it 4x a second,         base64 pieces, at most          the 
 | | `fps` | 4 | most frames a second passed to Arma (0.5–15) |
 | | `chunk` | 6000 | base64 characters per callback (1000–9000, multiple of 4) |
 | `bridge_cfg` | `rover` | true | the scroll-wheel actions |
-| | `rover_items` | `[]` | item classes needed to open the screen; empty = anyone |
+| | `rover_items` | `[]` | item classes needed to open the stand-alone screen; empty = anyone |
+| | `rover_standalone` | `"auto"` | stand-alone screen: `"auto"` = only without cTab, `true`, `false` |
+| | `rover_callsign` | pilot's DCS name | the feed's name on cTab's helmet-cam page (plus TGP or TADS) |
+| | `rover_side` | `west` | side of the hidden stand-in (cTab lists only its own side's cameras) |
+| | `rover_fov`, `rover_pip` | 0.25, 2 | cTab pod camera: field of view; PiP mode (2 white hot, 7 black hot, 0 TV) |
 | | `rover_page` | `""` | a page to load instead of the control's own URL, e.g. a mission's `rover.html` (**VERIFY** that `LoadFile` takes a mission path) |
 | | `rover_class` | `LH_RoverBrowser` | the control class (mod config, or the snippet below) |
 | `rover_feed.py` | `--fps`, `--size`, `--quality` | 4, 320x320, 55 | picture rate, size and JPEG quality |
@@ -89,6 +97,7 @@ Then set `bridge_cfg` `rover_page` to the mission's copy of `rover.html`.
   - junk and cut-off frames refused;
   - newest frame only, at the rate, with a second feed taking over.
 - **Arma** (`arma/bridge/tests/test_rover.py`, SQF-VM):
+  - cTab camera aim (sight point, or 30° below the nose);
   - pieces in any order;
   - a newer frame dropping an unfinished one;
   - junk pieces.
@@ -96,6 +105,7 @@ Then set `bridge_cfg` `rover_page` to the mission's copy of `rover.html`.
 ## VERIFY in game
 
 - `CT_WEBBROWSER` on the stable branch (the wiki lists it at 2.20), and the `allowedHTMLLoadURIs` entry format in the mod config.
+- In cTab: the "TGP"/"TADS" feed is listed; cTab's camera can be moved off the hidden stand-in; a browser control made inside cTab's tablet dialog sits on top of its video and follows it.
 - `ExecJS` with ~20 kB of text per call, 4 times a second, without a stutter.
 - How a 20 kB `remoteExecCall` string does on a dedicated server with several viewers.
 - DCS exported viewports still drawn on the desktop window while the pilot flies in VR.
