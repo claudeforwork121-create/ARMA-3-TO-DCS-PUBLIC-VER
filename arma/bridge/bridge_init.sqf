@@ -22,6 +22,9 @@
 if (isNil "bridge_cfg") then {
     bridge_cfg = createHashMapFromArray [
         ["listen", 49500], ["dcs_host", "127.0.0.1"], ["dcs_port", 49501],
+        ["rover", true],                                      // ROVER screen actions (bridge_rover.sqf; needs rover.json on the server)
+        ["rover_items", []],                                  // item classes needed to open it; [] = anyone
+        ["rover_page", ""],                                   // page to LoadFile instead of the control's url (VERIFY), e.g. a mission's rover.html
         ["proxy_class", "B_Plane_CAS_01_dynamicLoadout_F"],   // what the jet looks like in Arma
         ["shadow", true],                                     // AA shadow jet (Test 5): VERIFY lockable
         ["shadow_class", "B_Plane_CAS_01_dynamicLoadout_F"],
@@ -129,6 +132,8 @@ bridge_fnc_predict = {
 // weapons in flight, sounds and shadow hit reports: every machine
 call compile preprocessFileLineNumbers (bridge_cfg getOrDefault ["vis_script", (missionNamespace getVariable ["LH_root", ""]) + "bridge\bridge_vis.sqf"]);
 if (isNil "bridge_fnc_visShot") then { diag_log "[BRG] bridge_vis.sqf not found next to bridge_init.sqf"; };
+// ROVER screen: the DCS pod picture for players (docs/design/rover.md)
+call compile preprocessFileLineNumbers (bridge_cfg getOrDefault ["rover_script", (missionNamespace getVariable ["LH_root", ""]) + "bridge\bridge_rover.sqf"]);
 
 // stand-in (0) or shadow (1) class for the DCS airframe in bridge_airframe (from hello)
 bridge_fnc_classFor = {
@@ -426,6 +431,10 @@ if (isServer) then {
                 if (!_fallback) then { bridge_gunAmmo = [_ammo, bridge_cfg get "gun_ammo"] call bridge_fnc_resolveAmmo; };
                 publicVariable "bridge_gunAmmo";
                 ["GUN", [["on", _on], ["weapon", _type], ["ammo", bridge_gunAmmo]]] call bridge_log;
+            };
+            case "rover": {
+                // a piece of a pod picture from the pilot's PC (rover.rs); whole frames go to the players watching
+                if (!isNil "bridge_fnc_roverIn") then { [_d] call bridge_fnc_roverIn; };
             };
             case "air": {
                 // another player aircraft on the DCS server (server telemetry): logged once, drawn on every screen

@@ -24,6 +24,7 @@
 
 pub mod cas;
 pub mod net;
+pub mod rover;
 
 use arma_rs::{arma, Context, Extension};
 use bridge_core::{Transform, WeaponMap};
@@ -32,6 +33,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 static BRIDGE: Mutex<Option<net::Bridge>> = Mutex::new(None);
+/// optional ROVER feed (rover.json next to transform.json): the DCS pod picture for Arma screens
+static ROVER: Mutex<Option<rover::Rover>> = Mutex::new(None);
 static CAS: Mutex<Option<cas::CasLink>> = Mutex::new(None);
 
 /// A panic must never reach Arma: across the extension's C entry point it aborts the game.
@@ -56,6 +59,7 @@ fn init() -> Extension {
         .command("alive", alive)
         .command("unmapped", unmapped)
         .command("stop", stop)
+        .command("rover_stats", rover_stats)
         .command("cas_start", cas_start)
         .command("cas_send", cas_send)
         .command("cas_stats", cas_stats)
@@ -108,14 +112,44 @@ fn start_inner(ctx: Context, dir: String, listen: u16, dcs_host: String, dcs_por
             Err(e) => (None, format!(", TAK feed off ({e})")),
         },
     };
+    // one Arma context, shared by the bridge and the ROVER feed callbacks
+    let ctx = std::sync::Arc::new(std::sync::Mutex::new(ctx));
+    // optional ROVER feed: rover.json next to transform.json; stopped and restarted with the bridge
+    let rover_note = {
+        let mut r = ROVER.lock().unwrap_or_else(|e| e.into_inner());
+        r.take(); // frees the port before binding again
+        match std::fs::read_to_string(base.join("rover.json")) {
+            Err(_) => String::new(),
+            Ok(txt) => match rover::RoverConfig::parse(&txt) {
+                Err(e) => format!(", ROVER off ({e})"),
+                Ok(cfg) => {
+                    let rctx = ctx.clone();
+                    match rover::Rover::start(cfg, move |f, d| {
+                        if let Ok(c) = rctx.lock() {
+                            let _ = c.callback_data("bridge", f, d);
+                        }
+                    }) {
+                        Ok(rv) => {
+                            let n = format!(", ROVER feed on tcp {}", rv.port);
+                            *r = Some(rv);
+                            n
+                        }
+                        Err(e) => format!(", ROVER off ({e})"),
+                    }
+                }
+            },
+        }
+    };
     match net::Bridge::start(listen, dcs, tf, wm, move |f, d| {
-        let _ = ctx.callback_data("bridge", f, d);
+        if let Ok(c) = ctx.lock() {
+            let _ = c.callback_data("bridge", f, d);
+        }
     }) {
         Ok(b) => {
             let port = b.local_port;
             b.set_cot(tak);
             *g = Some(b);
-            format!("ok: listening on udp {port}, sending to {dcs}{tak_note}{}", if restarted { " (restarted for this mission)" } else { "" })
+            format!("ok: listening on udp {port}, sending to {dcs}{tak_note}{rover_note}{}", if restarted { " (restarted for this mission)" } else { "" })
         }
         Err(e) => format!("error: {e}"),
     }
@@ -183,9 +217,26 @@ fn stop_inner() -> String {
             if let Some(b) = g.take() {
                 b.stop();
             }
+            ROVER.lock().unwrap_or_else(|e| e.into_inner()).take();
             "stopped".into()
         }
         Err(_) => "error: lock poisoned".into(),
+    }
+}
+
+/// [frames in from the pilot's PC, frames passed to Arma, bad connections], or [] when off
+fn rover_stats() -> String {
+    guarded("rover_stats", rover_stats_inner)
+}
+
+fn rover_stats_inner() -> String {
+    use std::sync::atomic::Ordering::Relaxed;
+    match ROVER.lock() {
+        Ok(g) => g
+            .as_ref()
+            .map(|r| format!("[{},{},{}]", r.stats.frames_in.load(Relaxed), r.stats.frames_out.load(Relaxed), r.stats.bad.load(Relaxed)))
+            .unwrap_or_else(|| "[]".into()),
+        Err(_) => "[]".into(),
     }
 }
 
