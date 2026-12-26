@@ -1,7 +1,8 @@
 """Pilot brain for the AI CAS pilot: state machine plus mistake model.
 
 Input: JTAC transmissions (text) and events from Arma ("ten_seconds", "in", "spot",
-"no_spot", "release", "off", "impact", "defending", "bingo", "unable", "sensor", "captured").
+"no_spot", "release", "off", "impact", "defending", "bingo", "unable", "sensor", "captured",
+"winchester", "rearmed").
 
 Forgiving: fillers, stutters and mid-call self-corrections are cleaned (coach.py); a
 9-line can come in pieces; misheard brevity is matched fuzzily, except that a fuzzy
@@ -27,6 +28,14 @@ import talkon as tk
 STATUS = {"HOLDING": "holding, ready for tasking", "OFF_STATION": "checking in", "AWAIT_CORRECT": "waiting on your readback",
           "INBOUND": "inbound to the IP", "IN_CALLED": "in, ready for clearance", "CLEARED": "in hot",
           "OFF": "off, coming back to the hold", "DRY": "off dry, holding", "RTB": "R-T-B", "TALK_ON": "ready for talk-on"}
+
+
+STORE_WORDS = {"lgb": "GBUs", "bomb": "Mark 82s", "gun": "guns"}
+
+
+def _and(items):
+    items = [i for i in items if i]
+    return items[0] if len(items) == 1 else (", ".join(items[:-1]) + " and " + items[-1] if items else "")
 
 DIR_WORDS = {"N": "north", "NE": "northeast", "E": "east", "SE": "southeast", "S": "south",
              "SW": "southwest", "W": "west", "NW": "northwest"}
@@ -600,6 +609,28 @@ class Pilot:
             elif self.state == "TALK_ON":
                 self.state = "HOLDING"
             return acts
+        if ev == "winchester":
+            # a kind of store has run out (Arma counts them; loadout sheets A10C2-LO-08..10)
+            kind = STORE_WORDS.get(str(data.get("kind", "")).lower(), "on that")
+            left = [STORE_WORDS.get(k, k) for k in str(data.get("left", "")).split(",") if k]
+            if data.get("all") or not left:
+                self.state = "RTB"
+                mins = int(_num(data.get("back_min"), 20))
+                return [self._s("winchester_all", f"{self.cs}, Winchester. RTB to rearm, back in {mins} minutes.", mins=mins),
+                        self._log("winchester", kind=data.get("kind", ""), all=True)]
+            sub = STORE_WORDS.get(str(data.get("sub", "")).lower(), "")
+            text = f"{self.cs}, Winchester {kind}, still have {_and(left)}."
+            if sub:
+                text = f"{self.cs}, Winchester {kind}. I'll bring {sub} instead."
+            return [self._s("winchester_sub" if sub else "winchester", text, kind=kind, left=_and(left), sub=sub),
+                    self._log("winchester", kind=data.get("kind", ""), left=data.get("left", ""))]
+        if ev == "rearmed":
+            self.state = "HOLDING"
+            left = [STORE_WORDS.get(k, k) for k in str(data.get("left", "")).split(",") if k]
+            until = str(data.get("until", ""))
+            return [self._s("rearmed", f"{self.cs}, back on station with {_and(left) or 'guns'}"
+                                       f"{', until ' + until if until else ''}. Ready for tasking.",
+                            left=_and(left) or "guns", until=until), self._log("rearmed", **data)]
         if ev == "unable":
             self.state = "HOLDING"
             return [("say", f"{self.cs}, unable, {data.get('why', 'no weapons')}. Holding."), self._log("unable", **data)]

@@ -40,6 +40,7 @@ The DCS bridge isn't needed. Only the extension DLL has to be loaded.
 - **Check-in time:** when the jet spawns (or the voice asks with `check_in`) it sends `station` with the Arma clock (`now`) and the military time it has to leave (`until`, from `tos_min`, allowing for a sped-up day); the pilot checks in "on station until fifteen thirty". The ISR drone's `up` event carries `until` the same way.
 - **What the voice hears** (for realistic calls): every event carries `sig` (radio signal from distance and terrain between you and the jet); `taking_fire` with where the shooter is ("the treeline north of the target", checked every 1.5 s from enemy rounds near the jet); `hit` with which engine; `smoke` when a smoke grenade is within 500 m of line 6 during a run; `low_alt` on a gun-run pull-off (Betty's altitude call). First-run check: shoot at the jet with an enemy AA gun and watch for `taking_fire` in the RPT.
 - **Time on station:** 40 min, then "bingo" and RTB.
+- **Stores and Winchester:** each sortie carries the campaign step's loadout (loadout sheets A10C2-LO-08 to LO-10): gun only (op3), gun + 4 GBU-12 (op8), gun + 4 GBU-12 + 6 Mk-82 (op12); without the campaign, the last one. A gun run counts as one of 8. When a kind runs out the pilot calls "Winchester GBUs, still have …"; a task asking for a kind that's gone gets "I'll bring … instead". Out of everything: "Winchester, RTB to rearm, back in 20 minutes" (`rearm_min`), then a fresh jet checks back in. On an aircraft with a dynamic loadout the bombs also show on its pylons (AIM-9 and pod pylons are kept) and come off one by one as they're dropped.
 
 ## Sensor talk-on (with the pod on your screen)
 
@@ -76,6 +77,8 @@ The pilot can **capture the wrong thing** (mistake model, like a wrong readback)
 7. Pod view: Ctrl+T. The picture should follow the crosshairs; if it's black, turn on Options > Video > PiP. **VERIFY** the thermal look: the numbers in `aicas_pipMode` (0 TV, 2 white hot, 7 black hot) are setPiPEffect modes, so swap them if white hot shows as something else.
 8. Talk-on: 9-line with "talk-on" in line 6, then "from your crosshairs, north two hundred", "what do you see", "that's your target".
 9. Debrief: `python tools\cas_score.py <rpt> --voice-log voice\cas_log.txt`.
+10. **VERIFY** the pylons: the RPT `LOADOUT` line lists `pylon:countxkind` (for example `3:1xlgb 4:1xlgb`). Empty `pylons=` means the aircraft class has no dynamic loadout or no magazine with the configured ammo; the counts still work, the bombs just don't show. Look at the jet: GBU-12s / Mk-82s on the pylons, AIM-9s and pod still there.
+11. Drop everything: each release logs `STORES`, the last of a kind logs `WINCHESTER`, and with nothing left `REARM`; after `rearm_min` a new `SPAWN` and the "back on station" call.
 
 ## ISR first-run checks
 

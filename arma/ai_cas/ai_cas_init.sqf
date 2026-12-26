@@ -13,6 +13,10 @@
     attack and sends cas_event (in, ten_seconds, spot/no_spot, release, off, impact,
     defending, bingo) back to UDP 49511, where the pilot brain turns them into radio calls.
 
+    Stores: each sortie carries the campaign step's loadout (sheets A10C2-LO-08..10), shown on the jet's pylons
+    when it has a dynamic loadout. A kind that runs out gets a "Winchester" call; out of everything, the jet goes
+    home to rearm and is back after rearm_min.
+
     Rules it never breaks: no release without "cleared hot" after its IN call; abort stops
     the run at once; the jet never picks its own targets (combat mode BLUE, targeting off).
 
@@ -49,7 +53,14 @@ if (isNil "aicas_cfg") then {
         ["err_lgb_spot", 3], ["err_lgb_nospot", 60], ["err_bomb", 25], ["err_gun", 12],
         ["spot_radius", 250],            // a laser spot this close to line 6 counts as "spot"
         ["gun_rounds", 40], ["gun_burst_s", 2.5], ["gun_open_m", 1800],
-        ["defend_s", 45]
+        ["defend_s", 45],
+        // stores carried per sortie (loadout sheets A10C2-LO-08..10). Key = the kinds the campaign allows,
+        // in this order: gun, lgb, bomb. Values = [gun runs, laser bombs, bombs]. Without the campaign: last row.
+        ["steps", createHashMapFromArray [["gun", [8, 0, 0]], ["gun,lgb", [8, 4, 0]], ["gun,lgb,bomb", [8, 4, 6]]]],
+        ["stores_default", [8, 4, 6]],
+        ["rearm_min", 20],               // Winchester on everything: away this long, then back on station
+        // pylons whose magazine name has one of these stay as they are when the loadout is set (AIM-9, pods)
+        ["keep_pylon", ["aim9", "aim_9", "sidewinder", "ecm", "alq", "litening", "tgp", "_pod", "pod_"]]
     ];
 };
 
@@ -247,6 +258,103 @@ aicas_fnc_hold = {
     ["HOLD", [["x", (_hp select 0) toFixed 0], ["y", (_hp select 1) toFixed 0]]] call aicas_log;
 };
 
+// ------------------------------------------------------------ stores (loadout, pylons, Winchester)
+aicas_fnc_loadout = {
+    // [gun runs, laser bombs, bombs] for this sortie, from the campaign step (aicas_allowed) or the default
+    private _row = aicas_cfg get "stores_default";
+    if (!isNil "aicas_allowed") then {
+        private _k = (["gun", "lgb", "bomb"] select { _x in aicas_allowed }) joinString ",";
+        _row = (aicas_cfg get "steps") getOrDefault [_k, [0, 0, 0]];
+    };
+    createHashMapFromArray [["gun", _row select 0], ["lgb", _row select 1], ["bomb", _row select 2]]
+};
+
+aicas_fnc_keepPylon = {
+    params ["_mag"];
+    private _m = toLower _mag;
+    _m != "" && { ((aicas_cfg get "keep_pylon") findIf { (_m find _x) >= 0 }) >= 0 }
+};
+
+aicas_fnc_pylons = {
+    // puts the sortie's bombs on the jet's pylons (dynamic-loadout aircraft only) so they show in game.
+    // Returns [[pylon, kind, count], ...]; [] if the aircraft has no pylons or no matching magazines.
+    params ["_pl", "_n"];
+    private _info = getAllPylonsInfo _pl;
+    if (_info isEqualTo []) exitWith { [] };
+    { _x params ["_i", "", "", "_mag"]; if !([_mag] call aicas_fnc_keepPylon) then { _pl setPylonLoadout [_i, "", true] } } forEach _info;
+    private _map = [];
+    {
+        private _kind = _x;
+        private _left = _n getOrDefault [_kind, 0];
+        private _ammo = toLower (_kind call aicas_fnc_ammo);
+        if (_left > 0 && { _ammo != "" }) then {
+            {
+                _x params ["_i", "", "", "_mag"];
+                if (_left > 0 && { _mag == "" } && { (_map findIf { (_x select 0) == _i }) < 0 }) then {
+                    private _cands = (_pl getCompatiblePylonMagazines _i) select { toLower getText (configFile >> "CfgMagazines" >> _x >> "ammo") == _ammo };
+                    if (_cands isNotEqualTo []) then {
+                        // the biggest rack that doesn't carry more than is left
+                        private _best = ""; private _bc = 0;
+                        {
+                            private _c = getNumber (configFile >> "CfgMagazines" >> _x >> "count");
+                            if (_c <= _left && { _c > _bc }) then { _best = _x; _bc = _c };
+                        } forEach _cands;
+                        if (_best != "") then {
+                            _pl setPylonLoadout [_i, _best, true];
+                            _pl setAmmoOnPylon [_i, _bc];
+                            _map pushBack [_i, _kind, _bc];
+                            _left = _left - _bc;
+                        };
+                    };
+                };
+            } forEach (getAllPylonsInfo _pl);
+        };
+    } forEach ["lgb", "bomb"];
+    _map
+};
+
+aicas_fnc_left = {
+    // kinds still on the jet that the campaign allows
+    ["lgb", "bomb", "gun"] select { (aicas_stores getOrDefault [_x, 0]) > 0 && { isNil "aicas_allowed" || { _x in aicas_allowed } } }
+};
+
+aicas_fnc_expend = {
+    // one store (or one gun run) used: count it, take it off its pylon, call Winchester when a kind runs out
+    params ["_kind"];
+    private _n = (aicas_stores getOrDefault [_kind, 0]) - 1;
+    aicas_stores set [_kind, _n max 0];
+    private _k = aicas_pylonMap findIf { (_x select 1) == _kind && { (_x select 2) > 0 } };
+    if (_k >= 0) then {
+        (aicas_pylonMap select _k) params ["_i", "", "_c"];
+        if (!isNull aicas_plane) then { aicas_plane setAmmoOnPylon [_i, _c - 1] };
+        (aicas_pylonMap select _k) set [2, _c - 1];
+    };
+    ["STORES", [["gun", aicas_stores get "gun"], ["lgb", aicas_stores get "lgb"], ["bomb", aicas_stores get "bomb"]]] call aicas_log;
+    if (_n <= 0) then {
+        private _left = call aicas_fnc_left;
+        ["winchester", [["kind", _kind], ["left", _left joinString ","], ["all", _left isEqualTo []], ["back_min", aicas_cfg get "rearm_min"]]] call aicas_fnc_send;
+        ["WINCHESTER", [["kind", _kind], ["left", _left joinString ","]]] call aicas_log;
+        if (_left isEqualTo []) then { [] spawn { sleep 8; call aicas_fnc_rearm } };
+    };
+};
+
+aicas_fnc_rearm = {
+    // Winchester on everything: home to rearm, back on station after rearm_min with a fresh loadout
+    if (isNull aicas_plane || { aicas_state in ["RTB", "REARM"] }) exitWith {};
+    call aicas_fnc_rtb;
+    aicas_state = "REARM";
+    ["REARM", [["min", aicas_cfg get "rearm_min"]]] call aicas_log;
+    [] spawn {
+        sleep (60 * (aicas_cfg get "rearm_min"));
+        waitUntil { sleep 2; isNull aicas_plane };          // the old jet is gone (aicas_fnc_rtb deletes it)
+        aicas_state = "OFF";
+        private _pl = call aicas_fnc_spawn;
+        if (!isNull _pl) then {
+            ["rearmed", [["left", (call aicas_fnc_left) joinString ","], ["until", [60 * (aicas_cfg get "tos_min")] call aicas_fnc_clock]]] call aicas_fnc_send;
+        };
+    };
+};
+
 aicas_fnc_spawn = {
     if (!isNull aicas_plane && { alive aicas_plane }) exitWith { aicas_plane };
     private _cls = [aicas_cfg get "aircraft"] call aicas_fnc_findClass;
@@ -282,6 +390,10 @@ aicas_fnc_spawn = {
     }];
     aicas_plane = _pl;
     publicVariable "aicas_plane";
+    aicas_stores = call aicas_fnc_loadout;
+    aicas_pylonMap = [_pl, aicas_stores] call aicas_fnc_pylons;
+    ["LOADOUT", [["gun", aicas_stores get "gun"], ["lgb", aicas_stores get "lgb"], ["bomb", aicas_stores get "bomb"],
+                 ["pylons", (aicas_pylonMap apply { format ["%1:%2x%3", _x select 0, _x select 2, _x select 1] }) joinString " "]]] call aicas_log;
     private _j = call aicas_fnc_jtac;
     if (!isNull _j) then { [getPosATL _j] call aicas_fnc_sensorSet };   // pod starts on the JTAC
     aicas_tosEnd = time + 60 * (aicas_cfg get "tos_min");
@@ -430,6 +542,15 @@ aicas_fnc_run = {
         ["unable", [["why", "no CAS weapons unlocked yet"]]] call aicas_fnc_send;
         aicas_state = "HOLDING";
     };
+    // stores: a kind that's run out is swapped for one that's left, and the pilot says so
+    if (isNil "aicas_stores") then { aicas_stores = call aicas_fnc_loadout; aicas_pylonMap = [] };
+    if ((aicas_stores getOrDefault [_kind, 0]) <= 0) then {
+        private _left = call aicas_fnc_left;
+        private _sub = if (_left isEqualTo []) then { "" } else { _left select 0 };
+        ["winchester", [["kind", _kind], ["left", _left joinString ","], ["all", _left isEqualTo []], ["sub", _sub], ["back_min", aicas_cfg get "rearm_min"]]] call aicas_fnc_send;
+        _kind = _sub;
+    };
+    if (_kind == "") exitWith { aicas_state = "HOLDING"; [] spawn { sleep 6; call aicas_fnc_rearm } };
     private _egHdg = [_t getOrDefault ["egress", ""]] call aicas_fnc_compassToHdg;
     if (_egHdg < 0) then { _egHdg = _hdg + 90 };
 
@@ -510,6 +631,7 @@ aicas_fnc_run = {
                 ["RELEASE", [["kind", _kind], ["err_m", _err], ["spot", _aim isNotEqualTo []]]] call aicas_log;
                 [_kind, _aimPt, _tgt] spawn aicas_fnc_release;
                 _released = true;
+                [_kind] call aicas_fnc_expend;
             } else {
                 ["DRY", [["cleared", aicas_cleared], ["dry", aicas_dry]]] call aicas_log;
             };
@@ -561,7 +683,7 @@ aicas_fnc_onMessage = {
                 case "hold": { aicas_abortRun = true; [] spawn { sleep 0.2; call aicas_fnc_hold } };
                 case "push": { if (!isNil "aicas_task") then { [aicas_task] spawn aicas_fnc_run } };
                 case "rtb": { call aicas_fnc_rtb };
-                case "check_in": { [] spawn { private _new = isNull aicas_plane || { !alive aicas_plane }; call aicas_fnc_spawn; if (!_new) then { call aicas_fnc_station } } };
+                case "check_in": { if (aicas_state == "REARM") exitWith { ["unable", [["why", "still rearming"]]] call aicas_fnc_send }; [] spawn { private _new = isNull aicas_plane || { !alive aicas_plane }; call aicas_fnc_spawn; if (!_new) then { call aicas_fnc_station } } };
                 case "sensor": { [_h] spawn aicas_fnc_sensorCmd };
             };
         };
@@ -590,7 +712,7 @@ addMissionEventHandler ["ExtensionCallback", {
 [] spawn {
     while { true } do {
         sleep 10;
-        if (!isNull aicas_plane && { alive aicas_plane } && { !(aicas_state in ["RTB", "RUN"]) } && { time > aicas_tosEnd }) then {
+        if (!isNull aicas_plane && { alive aicas_plane } && { !(aicas_state in ["RTB", "RUN", "REARM"]) } && { time > aicas_tosEnd }) then {
             ["bingo", []] call aicas_fnc_send;
             call aicas_fnc_rtb;
         };

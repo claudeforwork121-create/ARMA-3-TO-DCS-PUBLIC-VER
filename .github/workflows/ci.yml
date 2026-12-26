@@ -46,7 +46,8 @@ jobs:
       - name: Arma bridge scripts in SQF-VM (turret, visuals, strike, ride-along, air, ROVER) and parse check
         run: |
           (cd arma/bridge/tests && python -m unittest test_turret test_vis test_strike test_ride_laser test_air test_rover -v)
-          for f in arma/bridge/*.sqf phase0/arma/*.sqf; do
+          (cd arma/ai_cas/tests && python -m unittest test_stores -v)
+          for f in arma/bridge/*.sqf arma/ai_cas/*.sqf phase0/arma/*.sqf; do
             if "$SQFVM" --automated --parse-only --input-sqf "$f" 2>&1 | grep -q 'ERR'; then echo "parse error: $f"; "$SQFVM" --automated --parse-only --input-sqf "$f"; exit 1; fi
           done
       - name: Whole stack offline (DCS scripts -> real DLL -> Arma's handlers, voice -> DLL -> Arma, and back)
