@@ -40,6 +40,21 @@ L = {
         "calm": ["{cs}, off {dir}.", "{cs}, off, {dir}.", "Off {dir}, {cs}."],
         "tense": ["{cs}, off {dir}.", "Off {dir}."],
     },
+    "winchester": {
+        "calm": ["{cs}, Winchester {kind}, still have {left}.", "{cs}, that's my last of the {kind}. Still got {left}."],
+        "tense": ["{cs}, Winchester {kind}! Still have {left}."],
+    },
+    "winchester_sub": {
+        "calm": ["{cs}, Winchester {kind}. I'll bring {sub} instead.", "{cs}, out of {kind}, coming in with {sub}."],
+        "tense": ["{cs}, no more {kind}! Bringing {sub}."],
+    },
+    "winchester_all": {
+        "calm": ["{cs}, Winchester. RTB to rearm, back in {mins} minutes.", "{cs}, I'm Winchester, heading home to rearm. Back in about {mins}."],
+        "tense": ["{cs}, Winchester, Winchester. RTB to rearm, back in {mins}."],
+    },
+    "rearmed": {
+        "calm": ["{cs}, back on station with {left}, until {until}. Ready for tasking.", "{cs}, rearmed and back, {left}, until {until}."],
+    },
     "bingo": {
         "calm": ["{cs}, bingo, RTB.", "{cs}, that's bingo, heading home.", "{cs}, bingo fuel, RTB."],
         "tense": ["{cs}, bingo, bingo. RTB.", "{cs}, I'm bingo, I gotta go."],

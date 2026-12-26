@@ -191,6 +191,24 @@ class TestPilotPerfect(unittest.TestCase):
         self.assertEqual(self.p.task["dist_nm"], 6.2)
         self.assertEqual(self.p.task["tgt"], "two trucks in the open")
 
+    def test_winchester_and_rearm_calls(self):
+        # one kind out, others left
+        self.assertEqual(says(self.p.event("winchester", {"kind": "lgb", "left": "bomb,gun", "all": False})),
+                         ["Hog 11, Winchester GBUs, still have Mark 82s and guns."])
+        # the asked-for kind is out: he says what he'll bring instead
+        self.assertEqual(says(self.p.event("winchester", {"kind": "bomb", "left": "gun", "all": False, "sub": "gun"})),
+                         ["Hog 11, Winchester Mark 82s. I'll bring guns instead."])
+        # out of everything: RTB to rearm, then back on station
+        acts = self.p.event("winchester", {"kind": "gun", "left": "", "all": True, "back_min": 20})
+        self.assertEqual(says(acts), ["Hog 11, Winchester. RTB to rearm, back in 20 minutes."])
+        self.assertEqual(self.p.state, "RTB")
+        acts = self.p.event("rearmed", {"left": "lgb,bomb,gun", "until": "1430"})
+        self.assertEqual(says(acts), ["Hog 11, back on station with GBUs, Mark 82s and guns, until 1430. Ready for tasking."])
+        self.assertEqual(self.p.state, "HOLDING")
+        # malformed data never raises
+        self.p.event("winchester", {"kind": None, "left": 5, "all": "x", "back_min": "soon"})
+        self.p.event("rearmed", {"left": None})
+
     def test_release_and_code_mismatch_calls(self):
         self.assertEqual(says(self.p.event("release", {"kind": "lgb"})), ["Hog 11, one away."])
         self.assertEqual(says(self.p.event("release", {"kind": "gun"})), ["Hog 11, guns."])
